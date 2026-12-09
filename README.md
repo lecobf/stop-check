@@ -8,12 +8,9 @@ Calculadora de exposição para diretores de fotografia. Na locação, o fundo p
 
 ## Como a conta funciona
 
-1. Ponto sem ND: `E = K × N² ÷ (t × ISO)`. O K traduz o critério de "rosto bem exposto" em lux:
-   - 250: pele natural, como expõe um fotômetro incidente (padrão);
-   - 125: a própria pele no cinza médio (spot ou false color), cerca de 1 stop mais escura;
-   - calibrado: teste com uma luz do acervo a uma distância conhecida, `K = lux × t × ISO ÷ (N² × 2^ND)`.
-2. Alvo no rosto: `E × 2^(ND do fundo)`.
-3. Ambiente no rosto: `E × 2^(ND do rosto)`, ou o lux medido.
+1. Ponto sem ND: `E = K × N² ÷ (t × ISO)`. K = 250 é o padrão dos fotômetros incidentes; o usuário pode mudar.
+2. Alvo no rosto: `E × 2^(ND na câmera)`.
+3. Ambiente no rosto: `alvo ÷ 2^(stops que a luz precisa somar)`.
 4. Falta: alvo − ambiente.
 5. Luz: entre as distâncias medidas pelo fabricante, interpola `lux × d²` em escala log-log; depois da última, aplica o inverso do quadrado. Difusão, gel (perda em stops), ângulo (cosseno) e dimmer multiplicam o resultado.
 6. Softbox (60, 90, 150 cm) e balão (90, 120 cm) genéricos, em todas as cabeças com dado sem acessório (menos os painéis NOVA), são estimados, e o app os marca assim:

@@ -109,40 +109,18 @@ svg text{font:13px Inter,system-ui,sans-serif}
    <div><label for="iso">ISO / EI</label><select id="iso"></select></div>
    <div><label for="fps">Quadros/s</label><select id="fps"></select></div>
    <div><label for="ang">Obturador</label><select id="ang"></select></div>
-   <div class="full"><label for="crit">Como você julga o rosto bem exposto</label><select id="crit"></select></div>
+   <div><label for="nd">ND na câmera</label><select id="nd"></select></div>
+   <div><label for="K">Constante K do fotômetro</label><input type="number" id="K" min="50" max="800" step="1"></div>
   </div>
-  <p class="note" id="critNote"></p>
-  <div id="calBox" class="calbox" hidden>
-   <p class="note" style="margin-top:0">Teste feito uma vez com a sua câmera: num lugar escuro, ponha uma luz do acervo a uma distância conhecida, de frente para o rosto, a 100% e sem difusão. Escolha essa luz e a distância no painel Luz, use o ISO e o obturador acima e ache a exposição em que o rosto fica bom.</p>
-   <p class="note" id="calRef"></p>
-   <div class="f2">
-    <div><label for="calT">T-stop em que ficou bom</label><select id="calT"></select></div>
-    <div><label for="calNd">ND usado no teste</label><select id="calNd"></select></div>
-   </div>
-   <div class="btns"><button type="button" class="pri" id="calGo">Calcular meu K</button></div>
-   <div style="margin-top:10px"><label for="calK">Seu K (pode digitar direto)</label><input type="number" id="calK" min="50" max="800" step="1"></div>
-  </div>
+  <p class="note">O ND que vai ficar na câmera na hora de gravar, normalmente o que o fundo pede. O K é a constante que os fotômetros usam para converter lux em exposição: 250 é o padrão dos fotômetros incidentes (Sekonic, por exemplo) e deixa a pele clara cerca de 1 stop acima do cinza médio. Só mude se você souber que a sua referência é outra: um K maior pede mais luz no rosto, um K menor pede menos.</p>
   <p class="note" id="shut"></p>
  </div>
 
  <div class="panel">
   <h2>Cena</h2>
-  <label for="ndBg">ND para o fundo ficar exposto</label>
-  <select id="ndBg"></select>
-  <div class="seg" role="radiogroup" aria-label="Como informar a luz no rosto" style="margin-top:14px">
-   <button type="button" role="radio" data-am="nd" id="amNd">Rosto pelo ND</button><button type="button" role="radio" data-am="lux" id="amLux">Rosto em lux</button>
-  </div>
-  <div id="boxNd">
-   <label for="ndFace">ND com que o rosto fica exposto</label>
-   <select id="ndFace"></select>
-   <p class="note" id="ndNote"></p>
-  </div>
-  <div id="boxLux" hidden>
-   <label for="lux">Luz ambiente medida no rosto (lux, fotômetro incidente)</label>
-   <input type="number" id="lux" min="0" step="10">
-   <p class="note">Esfera virada para a câmera. Referências aproximadas: sombra aberta em dia de sol, de 2 mil a 10 mil lux; dia nublado, de 1 mil a 5 mil; interior perto da janela, de 200 a 1.000.</p>
-  </div>
-  <div style="margin-top:12px"><label for="ratio">Rosto final em relação ao que você achou bom</label><select id="ratio"></select></div>
+  <label for="gap">Quantos stops a luz precisa somar no rosto</label>
+  <select id="gap"></select>
+  <p class="note" id="gapNote"></p>
  </div>
 
  <div class="panel">
@@ -268,10 +246,14 @@ F('am100d','amaran 100d (original)','amaran','https://www.foto.no/media/multicas
 F('am200xs','amaran 200x S','amaran',AM+'amaran-100xs-200xs/technical-specifications-photometrics','',[['Sem acessório','1:6400 3:764 5:291','1:5630 3:675 5:257'],['Hyper Reflector','1:45400 3:4630 5:1635','1:40200 3:4120 5:1455']]),
 F('am100xs','amaran 100x S','amaran',AM+'amaran-100xs-200xs/technical-specifications-photometrics','',[['Sem acessório','1:3640 3:433 5:166','1:3410 3:405 5:157'],['Hyper Reflector','1:30500 3:3240 5:1156','1:28180 3:2970 5:1066']])
 ];
-const DEF={tstop:2.8,iso:400,fps:24,ang:180,crit:'inc',calK:250,calT:12,calNd:0,ndBg:3,am:'nd',ndFace:1,lux:470,ratio:0,fx:'ls600dpro',mod:1,cct:'5600',aim:0,dif:0,gel:0,dim:100,d:4,line:'Todas',rk:'all',baf:true,grid:false};
+const DEF={tstop:2.8,iso:400,fps:24,ang:180,nd:3,K:250,gap:6,fx:'ls600dpro',mod:1,cct:'5600',aim:0,dif:0,gel:0,dim:100,d:4,line:'Todas',rk:'all',baf:true,grid:false};
 let S={...DEF},U=[],editing=null;
 try{const v=JSON.parse(localStorage.getItem(KEY)||'null');
- if(v){if(v.S){S={...DEF,...v.S};if(v.S.cal&&!v.S.crit&&v.S.cal!==250){S.crit='cal';S.calK=v.S.cal}delete S.cal}if(Array.isArray(v.U))U=v.U}
+ if(v){if(v.S){const o=v.S;S={...DEF,...o};
+  // formato antigo: ND do fundo e do rosto viram ND na câmera e stops que faltam; o critério vira K
+  if(o.ndBg!=null&&o.nd==null){S.nd=o.ndBg;S.gap=Math.max(0,Math.min(18,3*(o.ndBg-(o.ndFace??o.ndBg))))}
+  if(o.K==null)S.K=o.crit==='gray'?125:o.crit==='cal'&&o.calK?o.calK:o.cal&&o.cal!==250?o.cal:250;
+  for(const k of ['crit','calK','calT','calNd','ndBg','ndFace','am','lux','ratio','cal'])delete S[k]}if(Array.isArray(v.U))U=v.U}
  else{const o=JSON.parse(localStorage.getItem('stopcheck.v2')||'null');if(o&&Array.isArray(o.A))U=o.A.filter(f=>String(f.id).startsWith('u')&&f.mods).map(f=>({id:f.id,name:f.name,line:'Minhas luzes',type:f.type||'LED',min:f.min||0,src:'',note:'',mods:f.mods.map(m=>({n:m.n,p:{'5600':[[m.a,m.l]]}}))}))}}catch(e){}
 // Ângulo do facho (meia potência: na borda a luz está 1 stop abaixo do centro), das páginas oficiais dos produtos.
 // Quando a ficha só traz o ângulo no nome do modificador (ex.: "Refletor 30°"), vale o do nome.
@@ -321,18 +303,15 @@ opts($('tstop'),TST,v=>'T'+nf(v,v%1?1:0));
 opts($('iso'),ISOS,v=>String(v));
 opts($('fps'),FPS,v=>nf(v,v%1?3:0)+' fps');
 opts($('ang'),ANG,v=>nf(v,1).replace(',0','')+'°');
-opts($('ndBg'),NDS,ndl);opts($('ndFace'),NDS,ndl);
+opts($('nd'),NDS,ndl);
 opts($('aim'),AIM,v=>v?`${v}° (${frac(Math.log2(Math.cos(v*Math.PI/180)))} stop)`:'0° (de frente)');
 opts($('dif'),DIF,v=>v[0]+(v[1]?` (${frac(v[1])})`:''));
 opts($('gel'),GEL,v=>v[0]+(v[1]?` (${frac(v[1])})`:''));
-const RAT=[-6,-5,-4,-3,-2,-1,0,1,2,3];
-opts($('ratio'),RAT,v=>v?`${frac(v/3)} stop ${v>0?'mais claro':'mais escuro'}`:'Igual ao que achei bom');
-const CRIT=[['inc','Pele natural, como um fotômetro incidente'],['gray','A própria pele no cinza médio (spot ou false color)'],['cal','Calibrado com a minha câmera']];
-opts($('crit'),CRIT,v=>v[1],v=>v[0]);opts($('calT'),TST,v=>'T'+nf(v,v%1?1:0));opts($('calNd'),NDS,ndl);
-const Kef=()=>S.crit==='gray'?125:S.crit==='cal'?S.calK:250;
+const GAPS=Array.from({length:19},(_,i)=>i);
+opts($('gap'),GAPS,v=>v?`${frac(v/3).slice(1)} stop${v>3?'s':''}`:'Nenhum (o ambiente já basta)');
+const Kef=()=>S.K;
 const LINES=['Todas','Aputure LS','Aputure STORM','Aputure NOVA','amaran','Minhas luzes'];
 opts($('line'),LINES,v=>v,v=>v);
-const setAm=()=>{for(const b of document.querySelectorAll('.seg button'))b.setAttribute('aria-checked',b.dataset.am===S.am);$('boxNd').hidden=S.am!=='nd';$('boxLux').hidden=S.am!=='lux'};
 const fx=()=>ALL().find(f=>f.id===S.fx)||ALL()[0];
 const fillFx=()=>{const groups=LINES.slice(1).map(l=>[l,ALL().filter(f=>f.line===l)]).filter(g=>g[1].length);
  $('fx').innerHTML=groups.map(g=>`<optgroup label="${esc(g[0])}">${g[1].map(f=>`<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('')}</optgroup>`).join('');
@@ -343,8 +322,8 @@ const fillMod=()=>{const f=fx(),M=mods(f),o=(m,i)=>`<option value="${i}">${esc(m
  const cc=Object.keys(M[S.mod].p).filter(k=>M[S.mod].p[k]);opts($('cct'),cc,v=>CCTL[v]||v+'K',v=>v);$('cct').value=cc.includes(S.cct)?S.cct:cc[0]};
 const sync=()=>{
  $('tstop').value=Math.max(0,TST.indexOf(S.tstop));$('iso').value=Math.max(0,ISOS.indexOf(S.iso));$('fps').value=Math.max(0,FPS.indexOf(S.fps));
- $('ang').value=Math.max(0,ANG.indexOf(S.ang));$('crit').value=S.crit;$('calK').value=S.calK;$('calT').value=S.calT;$('calNd').value=S.calNd;$('calBox').hidden=S.crit!=='cal';$('ndBg').value=S.ndBg;$('ndFace').value=S.ndFace;$('lux').value=S.lux;setAm();
- $('ratio').value=RAT.indexOf(S.ratio);fillFx();fillMod();$('aim').value=AIM.indexOf(S.aim);$('dif').value=S.dif;$('gel').value=S.gel;
+ $('ang').value=Math.max(0,ANG.indexOf(S.ang));$('nd').value=S.nd;$('K').value=S.K;$('gap').value=S.gap;
+ fillFx();fillMod();$('aim').value=AIM.indexOf(S.aim);$('dif').value=S.dif;$('gel').value=S.gel;
  $('dim').value=S.dim;$('dimN').value=S.dim;$('dist').value=Math.min(25,S.d);$('distN').value=S.d;$('line').value=S.line;$('rk').value=S.rk};
 
 // photometry: k(d)=lux·d², log-log interpolation between published distances
@@ -384,7 +363,7 @@ let R={};
 const calc=()=>{
  const f=fx(),M=mods(f),md=M[S.mod]||M[0],cct=md.p[S.cct]?S.cct:'5600',P=curve(md,cct);
  const t=S.ang/360/S.fps,base=Kef()*S.tstop**2/(t*S.iso);
- const target=base*2**S.ndBg*2**(S.ratio/3),amb=S.am==='lux'?S.lux:base*2**S.ndFace,need=Math.max(target-amb,0);
+ const target=base*2**S.nd,amb=target/2**(S.gap/3),need=Math.max(target-amb,0);
  const fac=factor(),L=luxAt(P,S.d,fac)*S.dim/100,total=amb+L,ds=Math.log2(total/target);
  const L100=luxAt(P,S.d,fac),dmax=reach(P,fac,need),dimNeed=need/L100*100;
  const rg=md.est?range(P,fac,need,md.est.u):null;
@@ -393,17 +372,13 @@ const calc=()=>{
 const render=()=>{
  calc();const {f,md,P,t,base,target,amb,need,L,ds,dmax,dimNeed}=R;
  $('shut').textContent=`Shutter equivalente: 1/${nf(1/t,0)} s. Sem ND, o ponto nesses ajustes é ${nf(base,0)} lux.`;
- $('critNote').textContent=S.crit==='gray'?'Expor a pele no cinza médio deixa o rosto cerca de 1 stop mais escuro que o normal: precisa de metade da luz (K = 125).':S.crit==='cal'?`Usando o K do seu teste: ${nf(S.calK,0)}.`:'Padrão dos fotômetros de mão (K = 250): um cartão cinza fica no cinza médio e a pele clara cerca de 1 stop acima.';
- if(S.crit==='cal'&&md.est)$('calRef').textContent='Para o teste, escolha um modificador da ficha oficial: softboxes e balões são estimados.';
- else if(S.crit==='cal'){const E=luxAt(R.P,S.d,1);$('calRef').textContent=`Luz do teste: ${f.name}, ${md.n}, ${R.cct}K a ${nf(S.d,1)} m = ${nf(E,0)} lux pela ficha. Com ISO ${S.iso} e 1/${nf(1/t,0)} s, o K = 250 preveria T${nf(Math.sqrt(E*t*S.iso/250),1)} sem ND.`}
- const gap=S.ndBg-S.ndFace;
- $('ndNote').textContent=gap>0?`O rosto está ${gap} stop${gap>1?'s':''} abaixo do fundo. Com ${ndl(S.ndBg).replace('stop','stop').replace(/^/,'')} na câmera, a luz precisa repor essa diferença.`:gap===0?'Rosto e fundo pedem o mesmo ND: não falta luz no rosto.':'O rosto está mais claro que o fundo: a luz não ajuda, o caminho é tirar luz do rosto.';
- const st=need===0?(ds>0.5?['Luz demais','mid']:['OK','ok']):ds>=-1/6?['OK','ok']:ds>=-0.5?['No limite','mid']:['Insuficiente','bad'];
+ $('gapNote').textContent=S.gap?`Quanto o rosto fica abaixo do ponto só com a luz ambiente, com o ND da câmera. Exemplo: se o fundo pede ND 0,9 (3 stops) e o rosto fica bom com ND 0,3 (1 stop), faltam 2 stops. Aqui: o ambiente põe ${lux(amb)} lux no rosto, e a luz precisa somar ${lux(need)} lux para chegar a ${lux(target)}.`:'Sem stops faltando, o ambiente já deixa o rosto no ponto e nenhuma luz é necessária.';
+ const st=need===0?['Sem luz','ok']:ds>=-1/6?['OK','ok']:ds>=-0.5?['No limite','mid']:['Insuficiente','bad'];
  $('status').textContent=st[0];$('status').className='big '+st[1];
  const dtx=Math.abs(ds)<1/6?'No alvo':`${frac(ds)} stop${Math.abs(ds)>=1.5?'s':''}`;
  $('dstop').textContent=dtx;$('miniS').textContent=st[0];$('miniS').className=st[1];$('miniD').textContent=`${dtx} · ${f.name} a ${nf(S.d,1)} m`;
  let h;
- if(need===0)h=ds>1/6?`Só a luz ambiente já deixa o rosto ${frac(ds)} stop acima do alvo. Nenhuma luz resolve isso: ponha mais ND, feche o diafragma ou corte luz do rosto (bandeira, floppy).`:'O ambiente sozinho já deixa o rosto no ponto. Nenhuma luz é necessária.';
+ if(need===0)h='O ambiente já deixa o rosto no ponto: nenhuma luz é necessária, e qualquer luz a mais passa do alvo.';
  else if(ds>=-1/6)h=ds>1/3?`Sobra ${frac(ds).slice(1)} stop${ds>=1.5?'s':''}. Para igualar ao alvo, baixe o dimmer para ${nf(Math.max(dimNeed,0.1),dimNeed<10?1:0)}% ou, a 100%, afaste a luz para ${nf(dmax,1)} m.`:'A luz chega ao alvo com esta combinação.';
  else if(dimNeed<=100)h=`Suba o dimmer para ${Math.ceil(dimNeed)}% para chegar ao alvo.`;
  else if(dmax>=0.3)h=`Mesmo a 100%, ela só chega ao alvo até ${nf(dmax,1)} m. Aproxime a luz, tire difusão, troque o modificador ou veja a lista "Que luz e a que distância".`;
@@ -419,7 +394,7 @@ const render=()=>{
  const box=[['Alvo no rosto',lux(target),'lux'],['Ambiente no rosto',lux(amb),'lux'],['Falta',lux(need),'lux'],['Esta luz entrega',lux(L),'lux'],['Alcance a 100%',isFinite(dmax)?(dmax>=300?'>300':md.est?(R.rg[0]<0.3?`até ${dm(R.rg[1])}`:`${dm(R.rg[0])}–${dm(R.rg[1])}`):nf(dmax,1)):'—','m'],['Dimmer para igualar',need?(dimNeed>100?'>100':nf(Math.max(dimNeed,0.1),dimNeed<10?1:0)):'—','%']];
  $('stats').innerHTML=box.map(b=>`<div class="stat"><span>${b[0]}</span><b>${b[1]}</b><small>${b[2]}</small></div>`).join('');
  const flt=DIF[S.dif][1]+GEL[S.gel][1];
- $('sum').textContent=`Conta: ponto sem ND = ${nf(Kef(),0)} (K) × ${nf(S.tstop,1)}² ÷ (1/${nf(1/t,0)} s × ISO ${S.iso}) = ${nf(base,0)} lux. Alvo = ${nf(base,0)} × 2^${S.ndBg} (ND do fundo)${S.ratio?` × 2^(${nf(S.ratio/3,2)})`:''} = ${nf(target,0)} lux. Ambiente no rosto = ${S.am==='lux'?'medido':`${nf(base,0)} × 2^${S.ndFace} (ND do rosto)`} = ${nf(amb,0)} lux. Falta = ${nf(need,0)} lux. Luz = ${md.n}, ${R.cct}K, ${md.est?(md.est.k==='box'?`estimado (${nf(md.est.tau,2)} × luz nua ÷ (d² + ${nf((1.3*md.est.R)**2,2)})${S.grid?', com a colmeia limitando a área visível de perto':''})`:`estimado (0,13 × luz nua ÷ (d + ${nf(md.est.R,2)})²)`):'interpolado da ficha'} a ${nf(S.d,1)} m${flt?` × 2^(${nf(flt,1)}) filtros`:''}${S.aim?` × cos ${S.aim}°`:''} × ${S.dim}% = ${nf(L,0)} lux.`;
+ $('sum').textContent=`Conta: ponto sem ND = ${nf(Kef(),0)} (K) × ${nf(S.tstop,1)}² ÷ (1/${nf(1/t,0)} s × ISO ${S.iso}) = ${nf(base,0)} lux. Alvo = ${nf(base,0)} × 2^${S.nd} (ND na câmera) = ${nf(target,0)} lux. Ambiente no rosto = alvo ÷ 2^${(S.gap/3).toLocaleString('pt-BR',{maximumFractionDigits:2})} (stops que faltam) = ${nf(amb,0)} lux. Falta = ${nf(need,0)} lux. Luz = ${md.n}, ${R.cct}K, ${md.est?(md.est.k==='box'?`estimado (${nf(md.est.tau,2)} × luz nua ÷ (d² + ${nf((1.3*md.est.R)**2,2)})${S.grid?', com a colmeia limitando a área visível de perto':''})`:`estimado (0,13 × luz nua ÷ (d + ${nf(md.est.R,2)})²)`):'interpolado da ficha'} a ${nf(S.d,1)} m${flt?` × 2^(${nf(flt,1)}) filtros`:''}${S.aim?` × cos ${S.aim}°`:''} × ${S.dim}% = ${nf(L,0)} lux.`;
  drawGauge();drawChart();drawSide();rank();save();
 };
 
@@ -501,16 +476,13 @@ const roS=new ResizeObserver(drawSide);roS.observe($('sideBox'));
 
 const on=(id,fn,ev='input')=>$(id).addEventListener(ev,e=>{fn(e.target.value);render()});
 on('tstop',v=>S.tstop=TST[v],'change');on('iso',v=>S.iso=ISOS[v],'change');on('fps',v=>S.fps=FPS[v],'change');on('ang',v=>S.ang=ANG[v],'change');
-on('crit',v=>{S.crit=v;$('calBox').hidden=v!=='cal'},'change');on('calK',v=>{if(+v>=50&&+v<=800)S.calK=Math.round(+v)});
-on('calT',v=>S.calT=+v,'change');on('calNd',v=>S.calNd=+v,'change');
-$('calGo').addEventListener('click',()=>{const f=fx(),M=mods(f),md=M[S.mod]||M[0];if(md.est){$('calRef').textContent='Para calibrar, use um modificador da ficha oficial: os softboxes e balões são estimados.';return}const P=curve(md,S.cct),E=luxAt(P,S.d,1),t=S.ang/360/S.fps,N=TST[S.calT];
- const k=Math.round(E*t*S.iso/(N*N*2**S.calNd));if(k>=50&&k<=800){S.calK=k;$('calK').value=k;render()}else{$('calRef').textContent=`O teste deu K = ${k}, fora da faixa plausível (50 a 800). Confira a luz, a distância, o T-stop e o ND.`}});on('ndBg',v=>S.ndBg=+v,'change');on('ndFace',v=>S.ndFace=+v,'change');on('lux',v=>{if(+v>=0)S.lux=+v});
-on('ratio',v=>S.ratio=RAT[v],'change');on('fx',v=>{S.fx=v;S.mod=0;fillMod()},'change');on('mod',v=>{S.mod=+v;fillMod()},'change');
+on('K',v=>{if(+v>=50&&+v<=800)S.K=Math.round(+v)});
+on('nd',v=>S.nd=+v,'change');on('gap',v=>S.gap=+v,'change');
+on('fx',v=>{S.fx=v;S.mod=0;fillMod()},'change');on('mod',v=>{S.mod=+v;fillMod()},'change');
 on('cct',v=>S.cct=v,'change');on('aim',v=>S.aim=AIM[v],'change');on('dif',v=>S.dif=+v,'change');on('gel',v=>S.gel=+v,'change');on('line',v=>S.line=v,'change');on('rk',v=>S.rk=v,'change');
 $('baf').addEventListener('change',e=>{S.baf=e.target.checked;fillMod();render()});$('grid').addEventListener('change',e=>{S.grid=e.target.checked;fillMod();render()});
 on('dim',v=>{S.dim=+v;$('dimN').value=v});on('dimN',v=>{const n=Math.round(+v);if(n>=1&&n<=100){S.dim=n;$('dim').value=n}});
 on('dist',v=>{S.d=+v;$('distN').value=v});on('distN',v=>{if(+v>=0.3&&+v<=100){S.d=+v;$('dist').value=Math.min(25,+v)}});
-for(const b of document.querySelectorAll('.seg button'))b.addEventListener('click',()=>{if(b.dataset.am==='lux'&&S.am!=='lux'){S.lux=Math.round(R.amb);$('lux').value=S.lux}S.am=b.dataset.am;setAm();render()});
 const io=new IntersectionObserver(es=>{$('mini').classList.toggle('on',!es[0].isIntersecting)});io.observe($('meter'));
 
 const list=()=>{$('list').innerHTML=ALL().map(f=>`<tr><td><b>${esc(f.name)}</b><br><span class="note">${esc(f.line)}</span>${f.note?`<br><span class="note">${esc(f.note)}</span>`:''}</td><td>${f.mods.map(m=>`${esc(m.n)}: ${nf(luxAt(m.p['5600'],3,1),0)}`).join('<br>')}${mods(f).length>f.mods.length?`<br><span class="note">+ softbox 60/90/150 e balão 90/120 (estimados)</span>`:''}</td><td>${f.src?`<a href="${esc(f.src)}" target="_blank" rel="noopener">ficha oficial</a>`:'sua medição'}<br><button class="sm" type="button" data-e="${esc(f.id)}" style="margin-top:6px">Editar</button></td></tr>`).join('')};
