@@ -1,6 +1,6 @@
 # Stop Check
 
-Calculadora de exposição para diretores de fotografia. Na locação, o fundo pede um ND e o rosto fica exposto com outro: o app calcula quantos lux faltam no rosto e mostra que fixture, modificador, dimmer, ângulo e distância repõem essa diferença.
+Calculadora de exposição para diretores de fotografia. Você informa o ND que vai na câmera e quantos stops faltam no rosto: o app calcula quantos lux faltam e mostra que fixture, modificador, dimmer, ângulo e distância põem o rosto no ponto sem estourar o fundo.
 
 - Página única (`index.html`), sem build, sem backend e sem banco.
 - Fotometria oficial das linhas Aputure LS, STORM (incluindo XT26 e XT52) e NOVA e amaran (incluindo Halo e Ray), com link para a ficha de cada luz.
