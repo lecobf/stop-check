@@ -331,7 +331,7 @@ const curve=(m,cct)=>m.p[cct]||m.p['5600'];
 // Softbox e balão genéricos (estimados). Dentro do softbox entra TODA a luz da cabeça, não só o centro do facho:
 // a referência é a luz total, estimada de cada medição da ficha com ângulo conhecido (meia potência θ).
 // Facho tipo cosⁿ: n = ln 0,5 ÷ ln cos(θ/2); luz total ∝ F = I₀ × 2 ÷ (n+1), com I₀ = lux·d² no ponto mais distante.
-// Mediana dos F da cabeça: sem acessório e refletores de 25° ou mais; lentes (Fresnel, Spotlight) só se não houver outra.
+// Vale a medição sem acessório; sem ângulo publicado para ela, a mediana dos refletores de 40° ou mais; lentes (Fresnel, Spotlight) só se não houver outra.
 // Softbox (disco difusor, medido da frente): E = τ·F/(d²+Re²), Re = 1,3 × raio. Balão: E = τ·F/(d+R)².
 // τ calibrado nas fichas oficiais: Light Dome 90 + Halo 600x/300x/200x, Octa Dome 90 + Ray 660c/360c, Light Dome 40 + STORM 80c,
 // Light Dome 150 + LS 600x Pro: τ = 0,92 deixa todas entre −⅕ e +⅕ de stop. Lantern 30 + STORM 80c: 0,5.
@@ -344,9 +344,10 @@ const boxTau=()=>(S.baf?0.92:1.29)*(S.grid?0.7:1),boxU=()=>S.grid?1/2:1/3,GRT=Ma
 const boxE=(tau,i,R,d)=>{const Re=1.3*R,rv=S.grid?Math.min(Re,d*GRT):Re;return tau*i*(rv/Re)**2/(d*d+rv*rv)};
 const fluxK=a=>{const n=Math.log(0.5)/Math.log(Math.cos(a*Math.PI/360));return 2/(n+1)};
 const fluxOf=(f,c)=>{const got=[];
- for(const m of f.mods){const b=beamOf(f,m),P=m.p[c];if(!b||!P||b.a>=180)continue;const [d,l]=P[P.length-1];got.push([b.a,l*d*d*fluxK(b.a),/fresnel|spotlight|lente|lens|parallel/i.test(m.n)])}
+ for(const m of f.mods){const b=beamOf(f,m),P=m.p[c];if(!b||!P||b.a>=180)continue;const [d,l]=P[P.length-1];got.push([b.a,l*d*d*fluxK(b.a),/fresnel|spotlight|lente|lens|parallel/i.test(m.n),/^Sem acess/i.test(m.n)])}
  // lentes (Fresnel, Spotlight) perdem luz: só entram se a cabeça não tiver outra medição com ângulo
- const pick=[g=>!g[2]&&g[0]>=25,g=>!g[2],g=>g[0]>=25,()=>true];let use=[];for(const t of pick){use=got.filter(t);if(use.length)break}
+ // ordem: sem acessório (a emissão do LED, a mais confiável); refletores de 40° ou mais (os estreitos perdem a luz que escapa pelos lados e subestimam); lentes por último
+ const pick=[g=>g[3],g=>!g[2]&&g[0]>=40,g=>!g[2]&&g[0]>=25,g=>!g[2],g=>g[0]>=25,()=>true];let use=[];for(const t of pick){use=got.filter(t);if(use.length)break}
  if(use.length){const v=use.map(g=>g[1]).sort((x,y)=>x-y),h=v.length>>1;return {F:v.length%2?v[h]:Math.sqrt(v[h-1]*v[h]),guess:false}}
  const bare=f.mods.find(m=>/^Sem acess/i.test(m.n));if(!bare||!bare.p[c])return null;const P=bare.p[c],[d,l]=P[P.length-1];
  return {F:l*d*d*fluxK(105),guess:true}};
@@ -401,6 +402,7 @@ const render=()=>{
  if(!md.p[S.cct])msgs.push('Sem dado de 3200K para esta luz: usando 5600K.');
  if(f.min&&S.dim<f.min)msgs.push(`${f.type}: abaixo de ${f.min}% o dimmer muda a cor ou não funciona.`);
  if(f.note&&!md.est)msgs.push(f.note);
+ if(!md.est&&/dome/i.test(md.n)){const k=P.map(([x,l])=>l*x*x);if(k[0]>1.3*k[k.length-1])msgs.push(`Os números da ficha para este softbox sobem demais perto (a ${nf(P[0][0],1)} m): parece que o fabricante mediu a distância a partir da cabeça da luz, não da frente do softbox. Se você mede da frente, de perto a luz real pode ser até ⅔ de stop menor que a mostrada.`)}
  $('warn').hidden=!msgs.length;$('warn').textContent=msgs.join(' ');
  const box=[['Alvo no rosto',lux(target),'lux'],['Ambiente no rosto',lux(amb),'lux'],['Falta',lux(need),'lux'],['Esta luz entrega',lux(L),'lux'],['Alcance a 100%',isFinite(dmax)?(dmax>=300?'>300':md.est?(R.rg[0]<0.3?`até ${dm(R.rg[1])}`:`${dm(R.rg[0])}–${dm(R.rg[1])}`):nf(dmax,1)):'—','m'],['Dimmer para igualar',need?(dimNeed>100?'>100':nf(Math.max(dimNeed,0.1),dimNeed<10?1:0)):'—','%']];
  $('stats').innerHTML=box.map(b=>`<div class="stat"><span>${b[0]}</span><b>${b[1]}</b><small>${b[2]}</small></div>`).join('');
