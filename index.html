@@ -328,28 +328,40 @@ const sync=()=>{
 
 // photometry: k(d)=lux·d², log-log interpolation between published distances
 const curve=(m,cct)=>m.p[cct]||m.p['5600'];
-// Softbox e balão genéricos (estimados): calculados da luz sem acessório da própria cabeça.
-// Intensidade de longe da luz nua I = lux·d² no ponto mais distante da ficha.
-// Softbox (disco difusor, medido da frente): E = τ·I/(d²+Re²), Re = 1,3 × raio.
-// Balão (esfera difusora, medido da superfície): E = τ·I/(d+R)².
-// τ e Re calibrados nas fichas oficiais: Light Dome 150 + LS 600x Pro, Light Dome 90 + Halo, Octa Dome 90 + Ray, Lantern 30 + STORM 80c.
+// Softbox e balão genéricos (estimados). Dentro do softbox entra TODA a luz da cabeça, não só o centro do facho:
+// a referência é a luz total, estimada de cada medição da ficha com ângulo conhecido (meia potência θ).
+// Facho tipo cosⁿ: n = ln 0,5 ÷ ln cos(θ/2); luz total ∝ F = I₀ × 2 ÷ (n+1), com I₀ = lux·d² no ponto mais distante.
+// Vale a medição sem acessório; sem ângulo publicado para ela, a mediana dos refletores de 40° ou mais; lentes (Fresnel, Spotlight) só se não houver outra.
+// Softbox (disco difusor, medido da frente): E = τ·F/(d²+Re²), Re = 1,3 × raio. Balão: E = τ·F/(d+R)².
+// τ calibrado nas fichas oficiais: Light Dome 90 + Halo 600x/300x/200x, Octa Dome 90 + Ray 660c/360c, Light Dome 40 + STORM 80c,
+// Light Dome 150 + LS 600x Pro: τ = 0,92 deixa todas entre −⅕ e +⅕ de stop. Lantern 30 + STORM 80c: 0,5.
 const EST=[['Softbox 60 cm',0.3,'box'],['Softbox 90 cm',0.45,'box'],['Softbox 150 cm',0.75,'box'],['Balão 90 cm',0.45,'ball'],['Balão 120 cm',0.6,'ball']];
-// Difusão interna: com 0,48 (Light Dome 90 + Halo, Octa Dome 90 + Ray, Light Dome 150 com a difusão de 2,5 stops); sem 0,70 (Light Dome 150 com a de 1,5 stop).
+// Difusão interna: as fichas oficiais não separam com e sem; sem ela o app soma ½ stop (×1,4), estimativa.
 // Colmeia: sem ficha oficial. Perda típica de ½ stop no eixo (×0,7) e, de perto, só a parte do softbox dentro do cone de 45° chega ao rosto.
-const ESTK={box:{tau:0.48,u:1/3},ball:{tau:0.13,u:1/2}};
-const boxTau=()=>(S.baf?0.48:0.70)*(S.grid?0.7:1),boxU=()=>S.grid?1/2:1/3,GRT=Math.tan(30*Math.PI/180);
-// Disco de raio efetivo Re: E = τ·I/(d²+Re²). Com colmeia o rosto só vê o disco de raio rv = mín(Re, d·tan 30°): a colmeia de 45° corta a luz aos poucos, e 30° é onde ela praticamente zera: E = τ·I·(rv/Re)²/(d²+rv²).
+const ESTK={box:{tau:0.92,u:1/3},ball:{tau:0.5,u:1/2}};
+const boxTau=()=>(S.baf?0.92:1.29)*(S.grid?0.7:1),boxU=()=>S.grid?1/2:1/3,GRT=Math.tan(30*Math.PI/180);
+// Disco de raio efetivo Re: E = τ·F/(d²+Re²). Com colmeia o rosto só vê o disco de raio rv = mín(Re, d·tan 30°): a colmeia de 45° corta a luz aos poucos, e 30° é onde ela praticamente zera: E = τ·F·(rv/Re)²/(d²+rv²).
 const boxE=(tau,i,R,d)=>{const Re=1.3*R,rv=S.grid?Math.min(Re,d*GRT):Re;return tau*i*(rv/Re)**2/(d*d+rv*rv)};
+const fluxK=a=>{const n=Math.log(0.5)/Math.log(Math.cos(a*Math.PI/360));return 2/(n+1)};
+const fluxOf=(f,c)=>{const got=[];
+ for(const m of f.mods){const b=beamOf(f,m),P=m.p[c];if(!b||!P||b.a>=180)continue;const [d,l]=P[P.length-1];got.push([b.a,l*d*d*fluxK(b.a),/fresnel|spotlight|lente|lens|parallel/i.test(m.n),/^Sem acess/i.test(m.n)])}
+ // lentes (Fresnel, Spotlight) perdem luz: só entram se a cabeça não tiver outra medição com ângulo
+ // ordem: sem acessório (a emissão do LED, a mais confiável); refletores de 40° ou mais (os estreitos perdem a luz que escapa pelos lados e subestimam); lentes por último
+ const pick=[g=>g[3],g=>!g[2]&&g[0]>=40,g=>!g[2]&&g[0]>=25,g=>!g[2],g=>g[0]>=25,()=>true];let use=[];for(const t of pick){use=got.filter(t);if(use.length)break}
+ if(use.length){const v=use.map(g=>g[1]).sort((x,y)=>x-y),h=v.length>>1;return {F:v.length%2?v[h]:Math.sqrt(v[h-1]*v[h]),guess:false}}
+ const bare=f.mods.find(m=>/^Sem acess/i.test(m.n));if(!bare||!bare.p[c])return null;const P=bare.p[c],[d,l]=P[P.length-1];
+ return {F:l*d*d*fluxK(105),guess:true}};
 const ESTD=Array.from({length:41},(_,i)=>+(0.3*Math.pow(100,i/40)).toPrecision(3));
 const estCache=new WeakMap();
 const mods=f=>{const key=S.baf+'|'+S.grid,c=estCache.get(f);if(c&&c.key===key)return c.all;
- const bare=f.line==='Aputure NOVA'?null:f.mods.find(m=>/^Sem acess/i.test(m.n));let all=f.mods;
- if(bare){const I=c=>{const P=bare.p[c];if(!P)return null;const [d,l]=P[P.length-1];return l*d*d};
-  all=f.mods.concat(EST.map(([n,R,k])=>{const box=k==='box',tau=box?boxTau():ESTK.ball.tau,u=box?boxU():ESTK.ball.u,p={};
-   for(const c of ['5600','3200']){const i=I(c);if(i)p[c]=ESTD.map(d=>[d,+(box?boxE(tau,i,R,d):tau*i/(d+R)**2).toPrecision(4)])}
-   return {n,p,est:{k,u,R,tau}}}))}
+ let all=f.mods;const FX=f.line==='Aputure NOVA'?{}:{'5600':fluxOf(f,'5600'),'3200':fluxOf(f,'3200')};
+ if(FX['5600']){const guess=FX['5600'].guess;
+  all=f.mods.concat(EST.map(([n,R,k])=>{const box=k==='box',tau=box?boxTau():ESTK.ball.tau,u=(box?boxU():ESTK.ball.u)+(guess?1/3:0),p={};
+   for(const c of ['5600','3200']){const x=FX[c];if(x)p[c]=ESTD.map(d=>[d,+(box?boxE(tau,x.F,R,d):tau*x.F/(d+R)**2).toPrecision(4)])}
+   return {n,p,est:{k,u,R,tau,guess}}}))}
  estCache.set(f,{key,all});return all};
-const estTxt=m=>m.est.k==='box'?`Estimado: softbox genérico ${S.baf?'com difusão interna e frontal':'só com a difusão frontal'}${S.grid?' e colmeia':''}, calculado a partir da luz sem acessório desta cabeça e calibrado nas fichas oficiais do Light Dome 150, Light Dome 90 e Octa Dome 90.${S.grid?' Não existe ficha oficial de colmeia: o app desconta ½ stop no eixo e, de perto, considera só a parte do softbox que a colmeia deixa chegar ao rosto.':''} Margem de ±${S.grid?'½':'⅓'} stop. Distância medida da frente do softbox ao rosto.${S.grid&&S.aim>=20?' Com colmeia, fora do eixo a luz cai bem mais rápido do que o cosseno do ângulo: a mais de 20° o resultado real fica abaixo do mostrado.':''}`:`Estimado: balão (lantern) genérico com a saia aberta, calculado a partir da luz sem acessório desta cabeça e calibrado na ficha oficial do Lantern 30. Margem de ±½ stop. Distância medida da superfície do balão ao rosto.`;
+const um=u=>u<0.4?'⅓':u<0.6?'½':u<0.75?'⅔':'⅚';
+const estTxt=m=>m.est.k==='box'?`Estimado: softbox genérico ${S.baf?'com difusão interna e frontal':'só com a difusão frontal'}${S.grid?' e colmeia':''}, calculado a partir da luz total desta cabeça (das medições da ficha e do ângulo de cada facho) e calibrado nas fichas oficiais do Light Dome 40, Light Dome 90, Light Dome 150 e Octa Dome 90.${m.est.guess?' A ficha desta cabeça não traz o ângulo do facho: o app supõe 105° sem acessório, e a margem é maior.':''}${S.grid?' Não existe ficha oficial de colmeia: o app desconta ½ stop no eixo e, de perto, considera só a parte do softbox que a colmeia deixa chegar ao rosto.':''} Margem de ±${um(m.est.u)} stop. Distância medida da frente do softbox ao rosto.${S.grid&&S.aim>=20?' Com colmeia, fora do eixo a luz cai bem mais rápido do que o cosseno do ângulo: a mais de 20° o resultado real fica abaixo do mostrado.':''}`:`Estimado: balão (lantern) genérico com a saia aberta, calculado a partir da luz total desta cabeça e calibrado na ficha oficial do Lantern 30.${m.est.guess?' A ficha desta cabeça não traz o ângulo do facho, e a margem é maior.':''} Margem de ±${um(m.est.u)} stop. Distância medida da superfície do balão ao rosto.`;
 const range=(P,fac,need,u)=>[reach(P,fac,need*2**u),reach(P,fac,need/2**u)];
 const dm=v=>v<0.3?'menos de 0,3':v>=300?'mais de 300':nf(v,1);
 const kAt=(P,d)=>{const k=P.map(([x,l])=>[x,l*x*x]);if(d<=k[0][0])return k[0][1];const n=k.length-1;if(d>=k[n][0])return k[n][1];
@@ -390,11 +402,12 @@ const render=()=>{
  if(!md.p[S.cct])msgs.push('Sem dado de 3200K para esta luz: usando 5600K.');
  if(f.min&&S.dim<f.min)msgs.push(`${f.type}: abaixo de ${f.min}% o dimmer muda a cor ou não funciona.`);
  if(f.note&&!md.est)msgs.push(f.note);
+ if(!md.est&&/dome/i.test(md.n)){const k=P.map(([x,l])=>l*x*x);if(k[0]>1.3*k[k.length-1])msgs.push(`Os números da ficha para este softbox sobem demais perto (a ${nf(P[0][0],1)} m): parece que o fabricante mediu a distância a partir da cabeça da luz, não da frente do softbox. Se você mede da frente, de perto a luz real pode ser até ⅔ de stop menor que a mostrada.`)}
  $('warn').hidden=!msgs.length;$('warn').textContent=msgs.join(' ');
  const box=[['Alvo no rosto',lux(target),'lux'],['Ambiente no rosto',lux(amb),'lux'],['Falta',lux(need),'lux'],['Esta luz entrega',lux(L),'lux'],['Alcance a 100%',isFinite(dmax)?(dmax>=300?'>300':md.est?(R.rg[0]<0.3?`até ${dm(R.rg[1])}`:`${dm(R.rg[0])}–${dm(R.rg[1])}`):nf(dmax,1)):'—','m'],['Dimmer para igualar',need?(dimNeed>100?'>100':nf(Math.max(dimNeed,0.1),dimNeed<10?1:0)):'—','%']];
  $('stats').innerHTML=box.map(b=>`<div class="stat"><span>${b[0]}</span><b>${b[1]}</b><small>${b[2]}</small></div>`).join('');
  const flt=DIF[S.dif][1]+GEL[S.gel][1];
- $('sum').textContent=`Conta: ponto sem ND = ${nf(Kef(),0)} (K) × ${nf(S.tstop,1)}² ÷ (1/${nf(1/t,0)} s × ISO ${S.iso}) = ${nf(base,0)} lux. Alvo = ${nf(base,0)} × 2^${S.nd} (ND na câmera) = ${nf(target,0)} lux. Ambiente no rosto = alvo ÷ 2^${(S.gap/3).toLocaleString('pt-BR',{maximumFractionDigits:2})} (stops que faltam) = ${nf(amb,0)} lux. Falta = ${nf(need,0)} lux. Luz = ${md.n}, ${R.cct}K, ${md.est?(md.est.k==='box'?`estimado (${nf(md.est.tau,2)} × luz nua ÷ (d² + ${nf((1.3*md.est.R)**2,2)})${S.grid?', com a colmeia limitando a área visível de perto':''})`:`estimado (0,13 × luz nua ÷ (d + ${nf(md.est.R,2)})²)`):'interpolado da ficha'} a ${nf(S.d,1)} m${flt?` × 2^(${nf(flt,1)}) filtros`:''}${S.aim?` × cos ${S.aim}°`:''} × ${S.dim}% = ${nf(L,0)} lux.`;
+ $('sum').textContent=`Conta: ponto sem ND = ${nf(Kef(),0)} (K) × ${nf(S.tstop,1)}² ÷ (1/${nf(1/t,0)} s × ISO ${S.iso}) = ${nf(base,0)} lux. Alvo = ${nf(base,0)} × 2^${S.nd} (ND na câmera) = ${nf(target,0)} lux. Ambiente no rosto = alvo ÷ 2^${(S.gap/3).toLocaleString('pt-BR',{maximumFractionDigits:2})} (stops que faltam) = ${nf(amb,0)} lux. Falta = ${nf(need,0)} lux. Luz = ${md.n}, ${R.cct}K, ${md.est?(md.est.k==='box'?`estimado (${nf(md.est.tau,2)} × luz total ÷ (d² + ${nf((1.3*md.est.R)**2,2)})${S.grid?', com a colmeia limitando a área visível de perto':''})`:`estimado (0,5 × luz total ÷ (d + ${nf(md.est.R,2)})²)`):'interpolado da ficha'} a ${nf(S.d,1)} m${flt?` × 2^(${nf(flt,1)}) filtros`:''}${S.aim?` × cos ${S.aim}°`:''} × ${S.dim}% = ${nf(L,0)} lux.`;
  drawGauge();drawChart();drawSide();rank();save();
 };
 

@@ -13,13 +13,12 @@ Calculadora de exposição para diretores de fotografia. Na locação, o fundo p
 3. Ambiente no rosto: `alvo ÷ 2^(stops que a luz precisa somar)`.
 4. Falta: alvo − ambiente.
 5. Luz: entre as distâncias medidas pelo fabricante, interpola `lux × d²` em escala log-log; depois da última, aplica o inverso do quadrado. Difusão, gel (perda em stops), ângulo (cosseno) e dimmer multiplicam o resultado.
-6. Softbox (60, 90, 150 cm) e balão (90, 120 cm) genéricos, em todas as cabeças com dado sem acessório (menos os painéis NOVA), são estimados, e o app os marca assim:
-   - `I` = intensidade da luz nua de longe (`lux × d²` no ponto mais distante da ficha);
-   - softbox: `E = τ × I ÷ (d² + Re²)`, com `d` medido da frente do softbox e `Re = 1,3 × raio`;
-     - com difusão interna e frontal, `τ = 0,48`; só com a frontal, `τ = 0,70` (Light Dome 150 com a difusão de 1,5 stop); margem de ±⅓ stop;
-     - com colmeia: não há ficha oficial. O app desconta ½ stop no eixo (`τ × 0,7`) e, de perto, conta só a parte do softbox que a colmeia deixa chegar ao rosto: `E = τ × I × (rv/Re)² ÷ (d² + rv²)`, com `rv = mín(Re; d × tan 30°)` (a colmeia de 45° corta aos poucos; 30° é onde a luz praticamente zera); margem de ±½ stop;
-   - balão com a saia aberta: `E = 0,13 × I ÷ (d + raio)²`, com `d` medido da superfície; margem de ±½ stop;
-   - calibração: Light Dome 150 + LS 600x Pro (perto e longe), Light Dome 90 + Halo, Octa Dome 90 + Ray e Lantern 30 + STORM 80c, todos de ficha oficial. O tamanho do softbox não muda a luz de longe, só suaviza a queda de perto.
+6. Softbox (60, 90, 150 cm) e balão (90, 120 cm) genéricos, em todas as cabeças (menos os painéis NOVA), são estimados, e o app os marca assim:
+   - dentro do softbox entra **toda** a luz da cabeça, não só o centro do facho. A referência é a luz total `F`, tirada de uma medição da ficha com ângulo conhecido: `F = lux × d² × 2 ÷ (n + 1)`, com `n = ln 0,5 ÷ ln cos(θ/2)` e `θ` o ângulo de meia potência. Vale a medição sem acessório; sem ângulo publicado para ela, a mediana dos refletores de 40° ou mais (os estreitos subestimam); lentes só se não houver outra. Sem ângulo nenhum na ficha (LS 300x), o app supõe 105° sem acessório e aumenta a margem;
+   - softbox: `E = τ × F ÷ (d² + Re²)`, com `d` medido da frente do softbox e `Re = 1,3 × raio`;
+     - `τ = 0,92` com difusão interna, calibrado nas fichas oficiais do Light Dome 40 + STORM 80c, Light Dome 90 + Halo, Octa Dome 90 + Ray e Light Dome 150 + LS 600x Pro (todas dentro de ±⅕ de stop); sem a difusão interna, `τ × 1,4` (+½ stop, estimativa); margem de ±⅓ stop;
+     - com colmeia: não há ficha oficial. O app desconta ½ stop no eixo (`τ × 0,7`) e, de perto, conta só a parte do softbox que a colmeia deixa chegar ao rosto: `E = τ × F × (rv/Re)² ÷ (d² + rv²)`, com `rv = mín(Re; d × tan 30°)`; margem de ±½ stop;
+   - balão com a saia aberta: `E = 0,5 × F ÷ (d + raio)²`, com `d` medido da superfície (Lantern 30 + STORM 80c); margem de ±½ stop.
 
 ## Vista de lado
 
