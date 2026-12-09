@@ -24,6 +24,13 @@ Calculadora de exposição para diretores de fotografia. Na locação, o fundo p
    - balão com a saia aberta: `E = 0,13 × I ÷ (d + raio)²`, com `d` medido da superfície; margem de ±½ stop;
    - calibração: Light Dome 150 + LS 600x Pro (perto e longe), Light Dome 90 + Halo, Octa Dome 90 + Ray e Lantern 30 + STORM 80c, todos de ficha oficial. O tamanho do softbox não muda a luz de longe, só suaviza a queda de perto.
 
+## Vista de lado
+
+Mostra a pessoa, a luz no tripé e o facho, com a distância arrastável. A abertura vem do ângulo de meia potência publicado pelo fabricante: na borda, a luz está 1 stop abaixo do centro.
+- Diâmetro coberto: `2 × d × tan(ângulo ÷ 2)`, mais o tamanho do softbox, quando há.
+- Quando a página do produto não traz o ângulo, vale o que está no nome do modificador (ex.: "Refletor 30°"). Sem nenhum dos dois, o app avisa que o ângulo não foi publicado.
+- Softbox estimado: 120°, o de uma superfície difusa. Com colmeia, 45°, o da colmeia do Light Dome 150. Balão: ilumina para todos os lados.
+
 ## Rodar local
 
 Abrir `index.html` no navegador. Não precisa de servidor.

@@ -50,6 +50,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--blue);margin:0}
 .fig{position:relative;min-height:110px}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%}
 .chart{min-height:260px}
+.side{min-height:250px;touch-action:none;cursor:ew-resize;user-select:none}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 .stat span{display:block;font-size:13px;color:var(--mute)}
@@ -172,6 +173,11 @@ svg text{font:13px Inter,system-ui,sans-serif}
  </div>
  <div class="stats" id="stats"></div>
  <div class="panel">
+  <h2>Vista de lado</h2>
+  <div class="fig side" id="sideBox"><svg id="side" aria-label="Luz e pessoa vistas de lado, com a abertura do facho. Arraste para mudar a distância"></svg></div>
+  <p class="note" id="sideNote"></p>
+ </div>
+ <div class="panel">
   <h2>Queda de luz pela distância</h2>
   <div class="fig chart" id="chartBox"><svg id="chart" aria-label="Stops em relação ao alvo conforme a distância"></svg></div>
   <p class="note">Linha cheia: dimmer atual. Tracejada: 100%. Pontos: distâncias medidas pelo fabricante. Entre elas o app interpola; além da última, aplica a lei do inverso do quadrado.</p>
@@ -263,6 +269,39 @@ let S={...DEF},U=[],editing=null;
 try{const v=JSON.parse(localStorage.getItem(KEY)||'null');
  if(v){if(v.S){S={...DEF,...v.S};if(v.S.cal&&!v.S.crit&&v.S.cal!==250){S.crit='cal';S.calK=v.S.cal}delete S.cal}if(Array.isArray(v.U))U=v.U}
  else{const o=JSON.parse(localStorage.getItem('stopcheck.v2')||'null');if(o&&Array.isArray(o.A))U=o.A.filter(f=>String(f.id).startsWith('u')&&f.mods).map(f=>({id:f.id,name:f.name,line:'Minhas luzes',type:f.type||'LED',min:f.min||0,src:'',note:'',mods:f.mods.map(m=>({n:m.n,p:{'5600':[[m.a,m.l]]}}))}))}}catch(e){}
+// Ângulo do facho (meia potência: na borda a luz está 1 stop abaixo do centro), das páginas oficiais dos produtos.
+// Quando a ficha só traz o ângulo no nome do modificador (ex.: "Refletor 30°"), vale o do nome.
+const PA='https://www.aputure.com/products/',PM='https://help.amarancreators.com/en/';
+const BEAM={
+ ls1200dpro:[PA+'ls-1200d-pro',{'Sem acessório':66,'Hyper Reflector Narrow':15,'Hyper Reflector Medium':30,'Hyper Reflector Wide':45}],
+ ls600d:[PA+'ls-600d',{'Sem acessório':105,'Hyper Reflector (série 600)':55}],
+ ls600dpro:[PA+'ls-600d',{'Hyper Reflector (série 600)':55}],
+ ls600xpro:[PA+'ls-600d',{'Hyper Reflector (série 600)':55}],
+ ls600cpro2:[PA+'ls-600c-pro-ii',{'Hyper Reflector':45}],
+ ls300d2:[PA+'fresnel-2x',{'Fresnel 2X flood':40,'Fresnel 2X spot':12}],
+ stcs32:[PA+'storm-cs32',{'Sem acessório':78}],
+ st1200x:[PA+'storm-1200x',{'Sem acessório':67}],
+ st1000c:[PA+'storm-1000c',{'Sem acessório':67}],
+ st700x:[PA+'storm-700x',{'Sem acessório':58}],
+ st400x:[PA+'storm-400x',{'Sem acessório':57}],
+ st80c:[PA+'storm-80c',{'Sem acessório':60,'Hyper Reflector':35}],
+ nova2x1:[PA+'nova-ii-2x1',{'Sem difusor':35,'Flat Diffuser':95}],
+ nova1x1:[PA+'nova-ii-1x1',{'Sem difusor':35,'Flat Diffuser':95}],
+ novap600c:[PA+'nova-p600c',{'Como publicado':120}],
+ novap300c:[PA+'nova-p300c',{'Como publicado':120}],
+ halo600x:[HALO,{'Sem acessório':85}],halo300x:[HALO,{'Sem acessório':85}],halo200x:[HALO,{'Sem acessório':85}],
+ am300c:[PM+'amaran-150c-300c/photometrics-technical-specifications',{'Sem acessório':90,'Hyper Reflector (LS 600)':65,'Fresnel 2X flood':40,'Fresnel 2X spot':12}],
+ am150c:[PM+'amaran-150c-300c/photometrics-technical-specifications',{'Sem acessório':86,'Hyper Reflector (LS 600)':63,'Fresnel 2X flood':40,'Fresnel 2X spot':12}],
+ ray660c:[RAY+'660c',{'Sem acessório':70,'Refletor (incluso)':45}],
+ ray360c:[RAY+'360c',{'Sem acessório':70,'Refletor (incluso)':45}],
+ am200ds:[PM+'amaran-100ds-200ds/photometrics-technical-specifications',{'Sem acessório':111,'Hyper Reflector':26}],
+ am100ds:[PM+'amaran-100ds-200ds/photometrics-technical-specifications',{'Sem acessório':111,'Hyper Reflector':17}],
+ am200xs:[PM+'amaran-100xs-200xs/technical-specifications-photometrics',{'Sem acessório':111,'Hyper Reflector':26}],
+ am100xs:[PM+'amaran-100xs-200xs/technical-specifications-photometrics',{'Sem acessório':110,'Hyper Reflector':18}]};
+// Softbox difuso espalha como uma superfície lambertiana: meia potência a 60° do eixo (120°). Com colmeia, 45° (colmeia do Light Dome 150).
+const beamOf=(f,m)=>{if(m.est)return m.est.k==='box'?{a:S.grid?45:120,how:S.grid?'a colmeia do Light Dome 150 é de 45°':'softbox difuso: meia potência a 60° do eixo'}:{a:360,how:'balão: ilumina para todos os lados'};
+ const b=BEAM[f.id];if(b&&b[1][m.n])return {a:b[1][m.n],how:'ficha oficial',src:b[0]};
+ const g=m.n.match(/(\d+)\s*°/);if(g)return {a:+g[1],how:'ângulo no nome do modificador'};return null};
 const ALL=()=>OFFICIAL.concat(U);
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({S,U}))}catch(e){}};
 const $=id=>document.getElementById(id);
@@ -375,7 +414,7 @@ const render=()=>{
  $('stats').innerHTML=box.map(b=>`<div class="stat"><span>${b[0]}</span><b>${b[1]}</b><small>${b[2]}</small></div>`).join('');
  const flt=DIF[S.dif][1]+GEL[S.gel][1];
  $('sum').textContent=`Conta: ponto sem ND = ${nf(Kef(),0)} (K) × ${nf(S.tstop,1)}² ÷ (1/${nf(1/t,0)} s × ISO ${S.iso}) = ${nf(base,0)} lux. Alvo = ${nf(base,0)} × 2^${S.ndBg} (ND do fundo)${S.ratio?` × 2^(${nf(S.ratio/3,2)})`:''} = ${nf(target,0)} lux. Ambiente no rosto = ${S.am==='lux'?'medido':`${nf(base,0)} × 2^${S.ndFace} (ND do rosto)`} = ${nf(amb,0)} lux. Falta = ${nf(need,0)} lux. Luz = ${md.n}, ${R.cct}K, ${md.est?(md.est.k==='box'?`estimado (${nf(md.est.tau,2)} × luz nua ÷ (d² + ${nf((1.3*md.est.R)**2,2)})${S.grid?', com a colmeia limitando a área visível de perto':''})`:`estimado (0,13 × luz nua ÷ (d + ${nf(md.est.R,2)})²)`):'interpolado da ficha'} a ${nf(S.d,1)} m${flt?` × 2^(${nf(flt,1)}) filtros`:''}${S.aim?` × cos ${S.aim}°`:''} × ${S.dim}% = ${nf(L,0)} lux.`;
- drawGauge();drawChart();rank();save();
+ drawGauge();drawChart();drawSide();rank();save();
 };
 
 const gauge=$('gauge'),chart=$('chart');
@@ -409,6 +448,37 @@ const drawChart=()=>{
  s+=`<text x="${W-mr}" y="${Y(0)-8}" text-anchor="end" fill="var(--ink)">alvo</text>`;
  chart.innerHTML=s;
 };
+// Vista de lado: rosto a 1,6 m do chão, luz na mesma altura apontada para o rosto.
+const side=$('side'),FACE=1.6;let sideX=null,lock=null;
+const drawSide=()=>{
+ const W=side.clientWidth,H=side.clientHeight;if(!W||!R.f)return;
+ const b=beamOf(R.f,R.md),span=lock||Math.max(4,S.d+1.2),k=Math.min((W-24)/(span+0.9),(H-34)/2.4),x0=12+0.9*k,gy=H-26;
+ const X=m=>x0+m*k,Y=m=>gy-m*k;sideX=px=>(px-x0)/k;
+ const lx=X(S.d),ly=Y(FACE),box=R.md.est&&R.md.est.k==='box',ball=R.md.est&&R.md.est.k==='ball',hh=box?R.md.est.R*k:ball?R.md.est.R*k:Math.max(8,0.16*k);
+ let t=`<defs><clipPath id="air"><rect x="0" y="0" width="${W}" height="${gy}"/></clipPath><radialGradient id="glow"><stop offset="0" stop-color="var(--blue)" stop-opacity=".28"/><stop offset="1" stop-color="var(--blue)" stop-opacity="0"/></radialGradient></defs>`;
+ t+=`<line x1="0" x2="${W}" y1="${gy}" y2="${gy}" stroke="var(--mute)" stroke-width="1.5"/>`;
+ let w=null;
+ if(b&&b.a<180){const h=Math.tan(b.a*Math.PI/360),far=S.d+0.9,r0=box?R.md.est.R:0,y1=FACE+r0+far*h,y2=FACE-r0-far*h,ya=Y(FACE+r0),yb=Y(FACE-r0);w=2*r0+2*S.d*h;
+  t+=`<g clip-path="url(#air)"><path d="M${lx} ${ya}L${X(-0.9)} ${Y(y1)}L${X(-0.9)} ${Y(y2)}L${lx} ${yb}Z" fill="var(--blue)" opacity=".13"/><line x1="${lx}" y1="${ya}" x2="${X(-0.9)}" y2="${Y(y1)}" stroke="var(--blue)" stroke-dasharray="5 4"/><line x1="${lx}" y1="${yb}" x2="${X(-0.9)}" y2="${Y(y2)}" stroke="var(--blue)" stroke-dasharray="5 4"/></g>`;
+  const top=Math.min(FACE+w/2,(gy-6)/k),bot=Math.max(FACE-w/2,0);
+  t+=`<line x1="${X(0)-14}" x2="${X(0)-14}" y1="${Y(top)}" y2="${Y(bot)}" stroke="var(--blue)" stroke-width="2"/><line x1="${X(0)-19}" x2="${X(0)-9}" y1="${Y(top)}" y2="${Y(top)}" stroke="var(--blue)" stroke-width="2"/><line x1="${X(0)-19}" x2="${X(0)-9}" y1="${Y(bot)}" y2="${Y(bot)}" stroke="var(--blue)" stroke-width="2"/>`;
+  t+=`<text x="${X(0)-22}" y="${Y((top+bot)/2)+4}" text-anchor="end" fill="var(--blue)" font-weight="600">${nf(w,1)} m</text>`}
+ else if(b)t+=`<circle cx="${lx}" cy="${ly}" r="${Math.min(S.d,2.2)*k}" fill="url(#glow)"/>`;
+ // pessoa (1,75 m)
+ const px=X(0),hd=0.11*k;
+ t+=`<g stroke="var(--ink)" stroke-width="2" fill="none" stroke-linecap="round"><circle cx="${px}" cy="${Y(1.62)}" r="${hd}"/><line x1="${px}" y1="${Y(1.51)}" x2="${px}" y2="${Y(0.92)}"/><line x1="${px}" y1="${Y(1.38)}" x2="${px-0.2*k}" y2="${Y(1.02)}"/><line x1="${px}" y1="${Y(1.38)}" x2="${px+0.2*k}" y2="${Y(1.02)}"/><line x1="${px}" y1="${Y(0.92)}" x2="${px-0.15*k}" y2="${gy}"/><line x1="${px}" y1="${Y(0.92)}" x2="${px+0.15*k}" y2="${gy}"/></g>`;
+ // luz no tripé
+ t+=`<g><line x1="${lx}" x2="${lx}" y1="${ly}" y2="${gy}" stroke="var(--ink)" stroke-width="2"/><line x1="${lx}" x2="${lx-0.25*k}" y1="${gy}" y2="${gy}" stroke="var(--ink)" stroke-width="2"/><line x1="${lx}" x2="${lx+0.25*k}" y1="${gy}" y2="${gy}" stroke="var(--ink)" stroke-width="2"/>`;
+ t+=ball?`<circle cx="${lx}" cy="${ly}" r="${hh}" fill="var(--bg)" stroke="var(--ink)" stroke-width="2"/>`:box?`<path d="M${lx-4} ${ly-hh}L${lx-4} ${ly+hh}L${lx+0.35*k} ${ly+8}L${lx+0.35*k} ${ly-8}Z" fill="var(--bg)" stroke="var(--ink)" stroke-width="2"/>`:`<rect x="${lx-Math.max(16,0.3*k)+2}" y="${ly-hh/2}" width="${Math.max(16,0.3*k)}" height="${hh}" rx="3" fill="var(--ink)"/>`;
+ t+=`</g><text x="${(px+lx)/2}" y="${H-7}" text-anchor="middle" fill="var(--ink)" font-weight="600">${nf(S.d,1)} m</text><line x1="${px}" x2="${lx}" y1="${gy+8}" y2="${gy+8}" stroke="var(--mute)"/>`;
+ t+=`<text x="${W-8}" y="16" text-anchor="end" fill="var(--mute)">arraste para aproximar ou afastar</text>`;
+ side.innerHTML=t;
+ $('sideNote').innerHTML=!b?`O fabricante não publica o ângulo do facho desta combinação (${esc(R.f.name)}, ${esc(R.md.n)}).`:b.a>=180?'O balão ilumina para todos os lados: não tem facho, só a saia corta a luz de um lado.':`Facho de ${b.a}° (${esc(b.how)}${b.src?`, <a href="${esc(b.src)}" target="_blank" rel="noopener">fonte</a>`:''}): a ${nf(S.d,1)} m ele cobre um círculo de ${nf(w,1)} m de diâmetro. O ângulo é o de meia potência: na borda desse círculo a luz está 1 stop abaixo do centro, e fora dele continua caindo.${box?' A conta soma o tamanho do softbox ao facho.':''}`;
+};
+const dragTo=e=>{if(!sideX)return;const r=side.getBoundingClientRect(),d=Math.round(Math.min(100,Math.max(0.3,sideX(e.clientX-r.left)))*10)/10;if(d===S.d)return;S.d=d;$('distN').value=d;$('dist').value=Math.min(25,d);render()};
+$('sideBox').addEventListener('pointerdown',e=>{lock=Math.max(6,S.d*1.6+1);drawSide();$('sideBox').setPointerCapture(e.pointerId);dragTo(e)});
+for(const ev of ['pointerup','pointercancel'])$('sideBox').addEventListener(ev,()=>{lock=null;drawSide()});
+$('sideBox').addEventListener('pointermove',e=>{if($('sideBox').hasPointerCapture(e.pointerId))dragTo(e)});
 const rank=()=>{
  const fac=R.fac,rows=[];
  ALL().filter(f=>S.line==='Todas'||f.line===S.line).forEach(f=>mods(f).forEach((md,j)=>{if(S.rk==='off'&&md.est||S.rk==='est'&&!md.est)return;const P=curve(md,S.cct),dm=reach(P,fac,R.need),dn=R.need/luxAt(P,S.d,fac)*100;rows.push({f,j,md,dm,dn,only:!md.p[S.cct],rg:md.est&&R.need?range(P,fac,R.need,md.est.u):null})}));
@@ -421,6 +491,7 @@ const rank=()=>{
 $('rank').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.fx=b.dataset.f;S.mod=+b.dataset.j;sync();render();$('meter').scrollIntoView({behavior:'smooth',block:'nearest'})});
 const roG=new ResizeObserver(drawGauge);roG.observe($('gaugeBox'));
 const roC=new ResizeObserver(drawChart);roC.observe($('chartBox'));
+const roS=new ResizeObserver(drawSide);roS.observe($('sideBox'));
 
 const on=(id,fn,ev='input')=>$(id).addEventListener(ev,e=>{fn(e.target.value);render()});
 on('tstop',v=>S.tstop=TST[v],'change');on('iso',v=>S.iso=ISOS[v],'change');on('fps',v=>S.fps=FPS[v],'change');on('ang',v=>S.ang=ANG[v],'change');
