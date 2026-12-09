@@ -16,6 +16,11 @@ Calculadora de exposição para diretores de fotografia. Na locação, o fundo p
 3. Ambiente no rosto: `E × 2^(ND do rosto)`, ou o lux medido.
 4. Falta: alvo − ambiente.
 5. Luz: entre as distâncias medidas pelo fabricante, interpola `lux × d²` em escala log-log; depois da última, aplica o inverso do quadrado. Difusão, gel (perda em stops), ângulo (cosseno) e dimmer multiplicam o resultado.
+6. Softbox (60, 90, 150 cm) e balão (90, 120 cm) genéricos, em todas as cabeças com dado sem acessório (menos os painéis NOVA), são estimados, e o app os marca assim:
+   - `I` = intensidade da luz nua de longe (`lux × d²` no ponto mais distante da ficha);
+   - softbox com difusão interna e frontal: `E = 0,48 × I ÷ (d² + (1,3 × raio)²)`, com `d` medido da frente do softbox; margem de ±⅓ stop;
+   - balão com a saia aberta: `E = 0,13 × I ÷ (d + raio)²`, com `d` medido da superfície; margem de ±½ stop;
+   - calibração: Light Dome 150 + LS 600x Pro (perto e longe), Light Dome 90 + Halo, Octa Dome 90 + Ray e Lantern 30 + STORM 80c, todos de ficha oficial. O tamanho do softbox não muda a luz de longe, só suaviza a queda de perto.
 
 ## Rodar local
 

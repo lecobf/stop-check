@@ -177,7 +177,8 @@ svg text{font:13px Inter,system-ui,sans-serif}
  <div class="panel">
   <h2>Que luz e a que distância</h2>
   <div class="f2" style="margin-bottom:10px">
-   <div class="full"><label for="line">Linha</label><select id="line"></select></div>
+   <div><label for="line">Linha</label><select id="line"></select></div>
+   <div><label for="rk">Modificadores</label><select id="rk"><option value="all">Todos</option><option value="off">Só os das fichas oficiais</option><option value="est">Só softbox e balão</option></select></div>
   </div>
   <p class="note" style="margin:0 0 10px">Distância máxima em que cada combinação, a 100% e com a cor, o ângulo, a difusão e o gel escolhidos, ainda põe o rosto no alvo. Toque numa linha para testá-la.</p>
   <div class="rank" id="rank"></div>
@@ -188,7 +189,7 @@ svg text{font:13px Inter,system-ui,sans-serif}
 
 <section class="wrap acervo" id="acervo">
  <h2 style="font-size:32px">Acervo</h2>
- <p class="flag">As fixtures Aputure e amaran usam a fotometria oficial publicada pelo fabricante, com link para a ficha. São médias de laboratório: cada unidade pode variar um pouco, e o modo de alta saída ou o tipo de bateria podem mudar o resultado. Valores que pareciam erro de digitação na ficha foram ignorados e estão anotados. Suas luzes próprias ficam salvas só neste navegador.</p>
+ <p class="flag">As fixtures Aputure e amaran usam a fotometria oficial publicada pelo fabricante, com link para a ficha. São médias de laboratório: cada unidade pode variar um pouco, e o modo de alta saída ou o tipo de bateria podem mudar o resultado. Valores que pareciam erro de digitação na ficha foram ignorados e estão anotados. Os softboxes de 60, 90 e 150 cm e os balões de 90 e 120 cm não vêm de ficha: são estimados a partir da luz sem acessório de cada cabeça, calibrados nas fichas oficiais de softbox e lantern da Aputure e da amaran, e aparecem marcados como estimados, com a margem de erro. Suas luzes próprias ficam salvas só neste navegador.</p>
  <div class="cols">
   <div class="scroll"><table><thead><tr><th>Fixture</th><th>Modificadores: lux a 3 m (5600K)</th><th>Fonte</th></tr></thead><tbody id="list"></tbody></table></div>
   <form class="panel" id="ed">
@@ -255,7 +256,7 @@ F('am100ds','amaran 100d S','amaran',AM+'amaran-100ds-200ds/photometrics-technic
 F('am200xs','amaran 200x S','amaran',AM+'amaran-100xs-200xs/technical-specifications-photometrics','',[['Sem acessório','1:6400 3:764 5:291','1:5630 3:675 5:257'],['Hyper Reflector','1:45400 3:4630 5:1635','1:40200 3:4120 5:1455']]),
 F('am100xs','amaran 100x S','amaran',AM+'amaran-100xs-200xs/technical-specifications-photometrics','',[['Sem acessório','1:3640 3:433 5:166','1:3410 3:405 5:157'],['Hyper Reflector','1:30500 3:3240 5:1156','1:28180 3:2970 5:1066']])
 ];
-const DEF={tstop:2.8,iso:400,fps:24,ang:180,crit:'inc',calK:250,calT:12,calNd:0,ndBg:3,am:'nd',ndFace:1,lux:470,ratio:0,fx:'ls600dpro',mod:1,cct:'5600',aim:0,dif:0,gel:0,dim:100,d:4,line:'Todas'};
+const DEF={tstop:2.8,iso:400,fps:24,ang:180,crit:'inc',calK:250,calT:12,calNd:0,ndBg:3,am:'nd',ndFace:1,lux:470,ratio:0,fx:'ls600dpro',mod:1,cct:'5600',aim:0,dif:0,gel:0,dim:100,d:4,line:'Todas',rk:'all'};
 let S={...DEF},U=[],editing=null;
 try{const v=JSON.parse(localStorage.getItem(KEY)||'null');
  if(v){if(v.S){S={...DEF,...v.S};if(v.S.cal&&!v.S.crit&&v.S.cal!==250){S.crit='cal';S.calK=v.S.cal}delete S.cal}if(Array.isArray(v.U))U=v.U}
@@ -289,16 +290,36 @@ const fx=()=>ALL().find(f=>f.id===S.fx)||ALL()[0];
 const fillFx=()=>{const groups=LINES.slice(1).map(l=>[l,ALL().filter(f=>f.line===l)]).filter(g=>g[1].length);
  $('fx').innerHTML=groups.map(g=>`<optgroup label="${esc(g[0])}">${g[1].map(f=>`<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('')}</optgroup>`).join('');
  if(!ALL().find(f=>f.id===S.fx))S.fx=ALL()[0].id;$('fx').value=S.fx};
-const fillMod=()=>{const f=fx();opts($('mod'),f.mods,v=>v.n);if(S.mod>=f.mods.length)S.mod=0;$('mod').value=S.mod;
- const cc=Object.keys(f.mods[S.mod].p).filter(k=>f.mods[S.mod].p[k]);opts($('cct'),cc,v=>CCTL[v]||v+'K',v=>v);$('cct').value=cc.includes(S.cct)?S.cct:cc[0]};
+const fillMod=()=>{const f=fx(),M=mods(f),o=(m,i)=>`<option value="${i}">${esc(m.n)}</option>`,n=f.mods.length;
+ $('mod').innerHTML=M.length>n?`<optgroup label="${f.src?'Ficha oficial':'Suas medições'}">${f.mods.map(o).join('')}</optgroup><optgroup label="Softbox e balão (estimado)">${M.slice(n).map((m,i)=>o(m,i+n)).join('')}</optgroup>`:M.map(o).join('');
+ if(S.mod>=M.length)S.mod=0;$('mod').value=S.mod;
+ const cc=Object.keys(M[S.mod].p).filter(k=>M[S.mod].p[k]);opts($('cct'),cc,v=>CCTL[v]||v+'K',v=>v);$('cct').value=cc.includes(S.cct)?S.cct:cc[0]};
 const sync=()=>{
  $('tstop').value=Math.max(0,TST.indexOf(S.tstop));$('iso').value=Math.max(0,ISOS.indexOf(S.iso));$('fps').value=Math.max(0,FPS.indexOf(S.fps));
  $('ang').value=Math.max(0,ANG.indexOf(S.ang));$('crit').value=S.crit;$('calK').value=S.calK;$('calT').value=S.calT;$('calNd').value=S.calNd;$('calBox').hidden=S.crit!=='cal';$('ndBg').value=S.ndBg;$('ndFace').value=S.ndFace;$('lux').value=S.lux;setAm();
  $('ratio').value=RAT.indexOf(S.ratio);fillFx();fillMod();$('aim').value=AIM.indexOf(S.aim);$('dif').value=S.dif;$('gel').value=S.gel;
- $('dim').value=S.dim;$('dimN').value=S.dim;$('dist').value=Math.min(25,S.d);$('distN').value=S.d;$('line').value=S.line};
+ $('dim').value=S.dim;$('dimN').value=S.dim;$('dist').value=Math.min(25,S.d);$('distN').value=S.d;$('line').value=S.line;$('rk').value=S.rk};
 
 // photometry: k(d)=lux·d², log-log interpolation between published distances
 const curve=(m,cct)=>m.p[cct]||m.p['5600'];
+// Softbox e balão genéricos (estimados): calculados da luz sem acessório da própria cabeça.
+// Intensidade de longe da luz nua I = lux·d² no ponto mais distante da ficha.
+// Softbox (disco difusor, medido da frente): E = τ·I/(d²+Re²), Re = 1,3 × raio.
+// Balão (esfera difusora, medido da superfície): E = τ·I/(d+R)².
+// τ e Re calibrados nas fichas oficiais: Light Dome 150 + LS 600x Pro, Light Dome 90 + Halo, Octa Dome 90 + Ray, Lantern 30 + STORM 80c.
+const EST=[['Softbox 60 cm',0.3,'box'],['Softbox 90 cm',0.45,'box'],['Softbox 150 cm',0.75,'box'],['Balão 90 cm',0.45,'ball'],['Balão 120 cm',0.6,'ball']];
+const ESTK={box:{tau:0.48,u:1/3},ball:{tau:0.13,u:1/2}};
+const ESTD=Array.from({length:41},(_,i)=>+(0.3*Math.pow(100,i/40)).toPrecision(3));
+const estCache=new WeakMap();
+const mods=f=>{if(estCache.has(f))return estCache.get(f);
+ const bare=f.line==='Aputure NOVA'?null:f.mods.find(m=>/^Sem acess/i.test(m.n));let all=f.mods;
+ if(bare){const I=c=>{const P=bare.p[c];if(!P)return null;const [d,l]=P[P.length-1];return l*d*d};
+  all=f.mods.concat(EST.map(([n,R,k])=>{const {tau,u}=ESTK[k],p={};
+   for(const c of ['5600','3200']){const i=I(c);if(i)p[c]=ESTD.map(d=>[d,+(tau*i/(k==='box'?d*d+(1.3*R)**2:(d+R)**2)).toPrecision(4)])}
+   return {n,p,est:{k,u,R}}}))}
+ estCache.set(f,all);return all};
+const estTxt=m=>m.est.k==='box'?`Estimado: softbox genérico com difusão interna e frontal, calculado a partir da luz sem acessório desta cabeça e calibrado nas fichas oficiais do Light Dome 150, Light Dome 90 e Octa Dome 90. Margem de ±⅓ stop. Distância medida da frente do softbox ao rosto.`:`Estimado: balão (lantern) genérico com a saia aberta, calculado a partir da luz sem acessório desta cabeça e calibrado na ficha oficial do Lantern 30. Margem de ±½ stop. Distância medida da superfície do balão ao rosto.`;
+const range=(P,fac,need,u)=>[reach(P,fac,need*2**u),reach(P,fac,need/2**u)];
 const kAt=(P,d)=>{const k=P.map(([x,l])=>[x,l*x*x]);if(d<=k[0][0])return k[0][1];const n=k.length-1;if(d>=k[n][0])return k[n][1];
  for(let i=0;i<n;i++)if(d<=k[i+1][0]){const t=Math.log(d/k[i][0])/Math.log(k[i+1][0]/k[i][0]);return Math.exp(Math.log(k[i][1])+t*Math.log(k[i+1][1]/k[i][1]))}return k[n][1]};
 const luxAt=(P,d,fac)=>kAt(P,d)*fac/(d*d);
@@ -308,18 +329,20 @@ const factor=()=>2**(DIF[S.dif][1]+GEL[S.gel][1])*Math.cos(S.aim*Math.PI/180);
 
 let R={};
 const calc=()=>{
- const f=fx(),md=f.mods[S.mod]||f.mods[0],cct=md.p[S.cct]?S.cct:'5600',P=curve(md,cct);
+ const f=fx(),M=mods(f),md=M[S.mod]||M[0],cct=md.p[S.cct]?S.cct:'5600',P=curve(md,cct);
  const t=S.ang/360/S.fps,base=Kef()*S.tstop**2/(t*S.iso);
  const target=base*2**S.ndBg*2**(S.ratio/3),amb=S.am==='lux'?S.lux:base*2**S.ndFace,need=Math.max(target-amb,0);
  const fac=factor(),L=luxAt(P,S.d,fac)*S.dim/100,total=amb+L,ds=Math.log2(total/target);
  const L100=luxAt(P,S.d,fac),dmax=reach(P,fac,need),dimNeed=need/L100*100;
- R={f,md,cct,P,t,base,target,amb,need,fac,L,total,ds,dmax,dimNeed,at:(d,p)=>amb+luxAt(P,d,fac)*p/100};
+ const rg=md.est?range(P,fac,need,md.est.u):null;
+ R={f,md,cct,P,t,base,target,amb,need,fac,L,total,ds,dmax,dimNeed,rg,at:(d,p)=>amb+luxAt(P,d,fac)*p/100};
 };
 const render=()=>{
  calc();const {f,md,P,t,base,target,amb,need,L,ds,dmax,dimNeed}=R;
  $('shut').textContent=`Shutter equivalente: 1/${nf(1/t,0)} s. Sem ND, o ponto nesses ajustes é ${nf(base,0)} lux.`;
  $('critNote').textContent=S.crit==='gray'?'Expor a pele no cinza médio deixa o rosto cerca de 1 stop mais escuro que o normal: precisa de metade da luz (K = 125).':S.crit==='cal'?`Usando o K do seu teste: ${nf(S.calK,0)}.`:'Padrão dos fotômetros de mão (K = 250): um cartão cinza fica no cinza médio e a pele clara cerca de 1 stop acima.';
- if(S.crit==='cal'){const E=luxAt(R.P,S.d,1);$('calRef').textContent=`Luz do teste: ${f.name}, ${md.n}, ${R.cct}K a ${nf(S.d,1)} m = ${nf(E,0)} lux pela ficha. Com ISO ${S.iso} e 1/${nf(1/t,0)} s, o K = 250 preveria T${nf(Math.sqrt(E*t*S.iso/250),1)} sem ND.`}
+ if(S.crit==='cal'&&md.est)$('calRef').textContent='Para o teste, escolha um modificador da ficha oficial: softboxes e balões são estimados.';
+ else if(S.crit==='cal'){const E=luxAt(R.P,S.d,1);$('calRef').textContent=`Luz do teste: ${f.name}, ${md.n}, ${R.cct}K a ${nf(S.d,1)} m = ${nf(E,0)} lux pela ficha. Com ISO ${S.iso} e 1/${nf(1/t,0)} s, o K = 250 preveria T${nf(Math.sqrt(E*t*S.iso/250),1)} sem ND.`}
  const gap=S.ndBg-S.ndFace;
  $('ndNote').textContent=gap>0?`O rosto está ${gap} stop${gap>1?'s':''} abaixo do fundo. Com ${ndl(S.ndBg).replace('stop','stop').replace(/^/,'')} na câmera, a luz precisa repor essa diferença.`:gap===0?'Rosto e fundo pedem o mesmo ND: não falta luz no rosto.':'O rosto está mais claro que o fundo: a luz não ajuda, o caminho é tirar luz do rosto.';
  const st=need===0?(ds>0.5?['Luz demais','mid']:['OK','ok']):ds>=-1/6?['OK','ok']:ds>=-0.5?['No limite','mid']:['Insuficiente','bad'];
@@ -334,15 +357,16 @@ const render=()=>{
  else h='Nem colada no rosto ela chega. Troque de fixture ou de modificador.';
  $('hint').textContent=h;
  const msgs=[];
- if(S.d<P[0][0])msgs.push(`O fabricante só mediu a partir de ${nf(P[0][0],1)} m: abaixo disso o valor é estimado.`);
+ if(md.est)msgs.push(estTxt(md)+(R.rg&&need?` Alcance a 100% entre ${nf(R.rg[0],1)} e ${nf(R.rg[1],1)} m.`:''));
+ else if(S.d<P[0][0])msgs.push(`O fabricante só mediu a partir de ${nf(P[0][0],1)} m: abaixo disso o valor é estimado.`);
  if(!md.p[S.cct])msgs.push('Sem dado de 3200K para esta luz: usando 5600K.');
  if(f.min&&S.dim<f.min)msgs.push(`${f.type}: abaixo de ${f.min}% o dimmer muda a cor ou não funciona.`);
- if(f.note)msgs.push(f.note);
+ if(f.note&&!md.est)msgs.push(f.note);
  $('warn').hidden=!msgs.length;$('warn').textContent=msgs.join(' ');
- const box=[['Alvo no rosto',lux(target),'lux'],['Ambiente no rosto',lux(amb),'lux'],['Falta',lux(need),'lux'],['Esta luz entrega',lux(L),'lux'],['Alcance a 100%',isFinite(dmax)?(dmax>=300?'>300':nf(dmax,1)):'—','m'],['Dimmer para igualar',need?(dimNeed>100?'>100':nf(Math.max(dimNeed,0.1),dimNeed<10?1:0)):'—','%']];
+ const box=[['Alvo no rosto',lux(target),'lux'],['Ambiente no rosto',lux(amb),'lux'],['Falta',lux(need),'lux'],['Esta luz entrega',lux(L),'lux'],['Alcance a 100%',isFinite(dmax)?(dmax>=300?'>300':md.est?`${nf(R.rg[0],1)}–${nf(R.rg[1],1)}`:nf(dmax,1)):'—','m'],['Dimmer para igualar',need?(dimNeed>100?'>100':nf(Math.max(dimNeed,0.1),dimNeed<10?1:0)):'—','%']];
  $('stats').innerHTML=box.map(b=>`<div class="stat"><span>${b[0]}</span><b>${b[1]}</b><small>${b[2]}</small></div>`).join('');
  const flt=DIF[S.dif][1]+GEL[S.gel][1];
- $('sum').textContent=`Conta: ponto sem ND = ${nf(Kef(),0)} (K) × ${nf(S.tstop,1)}² ÷ (1/${nf(1/t,0)} s × ISO ${S.iso}) = ${nf(base,0)} lux. Alvo = ${nf(base,0)} × 2^${S.ndBg} (ND do fundo)${S.ratio?` × 2^(${nf(S.ratio/3,2)})`:''} = ${nf(target,0)} lux. Ambiente no rosto = ${S.am==='lux'?'medido':`${nf(base,0)} × 2^${S.ndFace} (ND do rosto)`} = ${nf(amb,0)} lux. Falta = ${nf(need,0)} lux. Luz = ${md.n}, ${R.cct}K, interpolado da ficha a ${nf(S.d,1)} m${flt?` × 2^(${nf(flt,1)}) filtros`:''}${S.aim?` × cos ${S.aim}°`:''} × ${S.dim}% = ${nf(L,0)} lux.`;
+ $('sum').textContent=`Conta: ponto sem ND = ${nf(Kef(),0)} (K) × ${nf(S.tstop,1)}² ÷ (1/${nf(1/t,0)} s × ISO ${S.iso}) = ${nf(base,0)} lux. Alvo = ${nf(base,0)} × 2^${S.ndBg} (ND do fundo)${S.ratio?` × 2^(${nf(S.ratio/3,2)})`:''} = ${nf(target,0)} lux. Ambiente no rosto = ${S.am==='lux'?'medido':`${nf(base,0)} × 2^${S.ndFace} (ND do rosto)`} = ${nf(amb,0)} lux. Falta = ${nf(need,0)} lux. Luz = ${md.n}, ${R.cct}K, ${md.est?(md.est.k==='box'?`estimado (0,48 × luz nua ÷ (d² + ${nf((1.3*md.est.R)**2,2)}))`:`estimado (0,13 × luz nua ÷ (d + ${nf(md.est.R,2)})²)`):'interpolado da ficha'} a ${nf(S.d,1)} m${flt?` × 2^(${nf(flt,1)}) filtros`:''}${S.aim?` × cos ${S.aim}°`:''} × ${S.dim}% = ${nf(L,0)} lux.`;
  drawGauge();drawChart();rank();save();
 };
 
@@ -370,7 +394,7 @@ const drawChart=()=>{
  const path=p=>{let a='';for(let i=0;i<=160;i++){const d=x0+(xmax-x0)*i/160;a+=(i?'L':'M')+X(d).toFixed(1)+' '+Y(Math.log2(R.at(d,p)/R.target)).toFixed(1)}return a};
  if(S.dim<100)s+=`<path d="${path(100)}" fill="none" stroke="var(--blue)" stroke-width="2" stroke-dasharray="5 5" opacity=".7"/>`;
  s+=`<path d="${path(S.dim)}" fill="none" stroke="var(--blue)" stroke-width="3"/>`;
- for(const [d] of R.P)if(d>=x0&&d<=xmax)s+=`<circle cx="${X(d)}" cy="${Y(Math.log2(R.at(d,S.dim)/R.target))}" r="3.5" fill="var(--bg)" stroke="var(--blue)" stroke-width="2"/>`;
+ if(!R.md.est)for(const [d] of R.P)if(d>=x0&&d<=xmax)s+=`<circle cx="${X(d)}" cy="${Y(Math.log2(R.at(d,S.dim)/R.target))}" r="3.5" fill="var(--bg)" stroke="var(--blue)" stroke-width="2"/>`;
  if(isFinite(R.dmax)&&R.dmax>=x0&&R.dmax<=xmax){const xd=X(R.dmax),r=xd>W-170;s+=`<line x1="${xd}" x2="${xd}" y1="${Y(0)}" y2="${Y(-4)}" stroke="var(--mute)" stroke-dasharray="3 4"/><text x="${xd+(r?-6:6)}" y="${Y(-3.4)}" text-anchor="${r?'end':'start'}" fill="var(--mute)">alcance a 100%: ${nf(R.dmax,1)} m</text>`}
  const cx=X(Math.min(S.d,xmax)),cy=Y(R.ds),col=R.ds>=-1/6?'var(--ok)':R.ds>=-0.5?'var(--mid)':'var(--bad)',r2=cx>W-120;
  s+=`<circle cx="${cx}" cy="${cy}" r="7" fill="${col}" stroke="var(--bg)" stroke-width="3"/><text x="${cx+(r2?-12:12)}" y="${cy-12}" text-anchor="${r2?'end':'start'}" fill="var(--ink)" font-weight="600">${nf(S.d,1)} m</text>`;
@@ -379,12 +403,12 @@ const drawChart=()=>{
 };
 const rank=()=>{
  const fac=R.fac,rows=[];
- ALL().filter(f=>S.line==='Todas'||f.line===S.line).forEach(f=>f.mods.forEach((md,j)=>{const P=curve(md,S.cct),dm=reach(P,fac,R.need),dn=R.need/luxAt(P,S.d,fac)*100;rows.push({f,j,md,dm,dn,only:!md.p[S.cct]})}));
+ ALL().filter(f=>S.line==='Todas'||f.line===S.line).forEach(f=>mods(f).forEach((md,j)=>{if(S.rk==='off'&&md.est||S.rk==='est'&&!md.est)return;const P=curve(md,S.cct),dm=reach(P,fac,R.need),dn=R.need/luxAt(P,S.d,fac)*100;rows.push({f,j,md,dm,dn,only:!md.p[S.cct],rg:md.est&&R.need?range(P,fac,R.need,md.est.u):null})}));
  rows.sort((a,b)=>b.dm-a.dm);
  const fin=rows.map(r=>isFinite(r.dm)?r.dm:0),top=Math.max(...fin,S.d)*1.05;
  $('rank').innerHTML=rows.length?rows.map(r=>{const okk=r.dm>=S.d,col=okk?'var(--ok)':r.dm>=S.d/Math.SQRT2?'var(--mid)':'var(--bad)';
-  const at=!isFinite(r.dm)?'Não precisa de luz':okk?`A ${nf(S.d,1)} m: dimmer em ${nf(Math.max(r.dn,0.1),r.dn<10?1:0)}%`:`A ${nf(S.d,1)} m não chega: faltam ${frac(Math.log2(r.dn/100)).slice(1)} stop`;
-  return `<button type="button" data-f="${esc(r.f.id)}" data-j="${r.j}" class="${r.f.id===S.fx&&r.j===S.mod?'cur':''}"><span class="nm"><b>${esc(r.f.name)}</b> · ${esc(r.md.n)}${r.only?' · só 5600K':''}</span><span class="v">${isFinite(r.dm)?(r.dm>=300?'>300 m':r.dm<0.3?'<0,3 m':`até ${nf(r.dm,1)} m`):'—'}</span><span class="bar"><i style="width:${isFinite(r.dm)?Math.min(100,r.dm/top*100):100}%;background:${col}"></i></span><span class="at">${at}</span></button>`}).join(''):'<p class="note">Nenhuma luz nesta linha.</p>';
+  const at=(r.rg&&isFinite(r.dm)&&r.dm>=0.3&&r.dm<300?`Entre ${nf(r.rg[0],1)} e ${nf(r.rg[1],1)} m. `:'')+(!isFinite(r.dm)?'Não precisa de luz':okk?`A ${nf(S.d,1)} m: dimmer em ${nf(Math.max(r.dn,0.1),r.dn<10?1:0)}%`:`A ${nf(S.d,1)} m não chega: faltam ${frac(Math.log2(r.dn/100)).slice(1)} stop`);
+  return `<button type="button" data-f="${esc(r.f.id)}" data-j="${r.j}" class="${r.f.id===S.fx&&r.j===S.mod?'cur':''}"><span class="nm"><b>${esc(r.f.name)}</b> · ${esc(r.md.n)}${r.md.est?' · estimado':''}${r.only?' · só 5600K':''}</span><span class="v">${isFinite(r.dm)?(r.dm>=300?'>300 m':r.dm<0.3?'<0,3 m':`até ${nf(r.dm,1)} m`):'—'}</span><span class="bar"><i style="width:${isFinite(r.dm)?Math.min(100,r.dm/top*100):100}%;background:${col}"></i></span><span class="at">${at}</span></button>`}).join(''):'<p class="note">Nenhuma luz nesta linha.</p>';
 };
 $('rank').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.fx=b.dataset.f;S.mod=+b.dataset.j;sync();render();$('meter').scrollIntoView({behavior:'smooth',block:'nearest'})});
 const roG=new ResizeObserver(drawGauge);roG.observe($('gaugeBox'));
@@ -394,16 +418,16 @@ const on=(id,fn,ev='input')=>$(id).addEventListener(ev,e=>{fn(e.target.value);re
 on('tstop',v=>S.tstop=TST[v],'change');on('iso',v=>S.iso=ISOS[v],'change');on('fps',v=>S.fps=FPS[v],'change');on('ang',v=>S.ang=ANG[v],'change');
 on('crit',v=>{S.crit=v;$('calBox').hidden=v!=='cal'},'change');on('calK',v=>{if(+v>=50&&+v<=800)S.calK=Math.round(+v)});
 on('calT',v=>S.calT=+v,'change');on('calNd',v=>S.calNd=+v,'change');
-$('calGo').addEventListener('click',()=>{const f=fx(),md=f.mods[S.mod]||f.mods[0],P=curve(md,S.cct),E=luxAt(P,S.d,1),t=S.ang/360/S.fps,N=TST[S.calT];
+$('calGo').addEventListener('click',()=>{const f=fx(),M=mods(f),md=M[S.mod]||M[0];if(md.est){$('calRef').textContent='Para calibrar, use um modificador da ficha oficial: os softboxes e balões são estimados.';return}const P=curve(md,S.cct),E=luxAt(P,S.d,1),t=S.ang/360/S.fps,N=TST[S.calT];
  const k=Math.round(E*t*S.iso/(N*N*2**S.calNd));if(k>=50&&k<=800){S.calK=k;$('calK').value=k;render()}else{$('calRef').textContent=`O teste deu K = ${k}, fora da faixa plausível (50 a 800). Confira a luz, a distância, o T-stop e o ND.`}});on('ndBg',v=>S.ndBg=+v,'change');on('ndFace',v=>S.ndFace=+v,'change');on('lux',v=>{if(+v>=0)S.lux=+v});
 on('ratio',v=>S.ratio=RAT[v],'change');on('fx',v=>{S.fx=v;S.mod=0;fillMod()},'change');on('mod',v=>{S.mod=+v;fillMod()},'change');
-on('cct',v=>S.cct=v,'change');on('aim',v=>S.aim=AIM[v],'change');on('dif',v=>S.dif=+v,'change');on('gel',v=>S.gel=+v,'change');on('line',v=>S.line=v,'change');
+on('cct',v=>S.cct=v,'change');on('aim',v=>S.aim=AIM[v],'change');on('dif',v=>S.dif=+v,'change');on('gel',v=>S.gel=+v,'change');on('line',v=>S.line=v,'change');on('rk',v=>S.rk=v,'change');
 on('dim',v=>{S.dim=+v;$('dimN').value=v});on('dimN',v=>{const n=Math.round(+v);if(n>=1&&n<=100){S.dim=n;$('dim').value=n}});
 on('dist',v=>{S.d=+v;$('distN').value=v});on('distN',v=>{if(+v>=0.3&&+v<=100){S.d=+v;$('dist').value=Math.min(25,+v)}});
 for(const b of document.querySelectorAll('.seg button'))b.addEventListener('click',()=>{if(b.dataset.am==='lux'&&S.am!=='lux'){S.lux=Math.round(R.amb);$('lux').value=S.lux}S.am=b.dataset.am;setAm();render()});
 const io=new IntersectionObserver(es=>{$('mini').classList.toggle('on',!es[0].isIntersecting)});io.observe($('meter'));
 
-const list=()=>{$('list').innerHTML=ALL().map(f=>`<tr><td><b>${esc(f.name)}</b><br><span class="note">${esc(f.line)}</span>${f.note?`<br><span class="note">${esc(f.note)}</span>`:''}</td><td>${f.mods.map(m=>`${esc(m.n)}: ${nf(luxAt(m.p['5600'],3,1),0)}`).join('<br>')}</td><td>${f.src?`<a href="${esc(f.src)}" target="_blank" rel="noopener">ficha oficial</a>`:'sua medição'}<br><button class="sm" type="button" data-e="${esc(f.id)}" style="margin-top:6px">Editar</button></td></tr>`).join('')};
+const list=()=>{$('list').innerHTML=ALL().map(f=>`<tr><td><b>${esc(f.name)}</b><br><span class="note">${esc(f.line)}</span>${f.note?`<br><span class="note">${esc(f.note)}</span>`:''}</td><td>${f.mods.map(m=>`${esc(m.n)}: ${nf(luxAt(m.p['5600'],3,1),0)}`).join('<br>')}${mods(f).length>f.mods.length?`<br><span class="note">+ softbox 60/90/150 e balão 90/120 (estimados)</span>`:''}</td><td>${f.src?`<a href="${esc(f.src)}" target="_blank" rel="noopener">ficha oficial</a>`:'sua medição'}<br><button class="sm" type="button" data-e="${esc(f.id)}" style="margin-top:6px">Editar</button></td></tr>`).join('')};
 $('list').addEventListener('click',e=>{const b=e.target.closest('button[data-e]');if(!b)return;const f=ALL().find(x=>x.id===b.dataset.e);const own=U.some(x=>x.id===f.id);editing=own?f.id:null;
  $('edT').textContent=own?'Editar luz própria':'Copiar luz oficial';$('eName').value=own?f.name:f.name+' (minha cópia)';$('eType').value=f.type||'LED';$('eMin').value=f.min||0;
  $('eMods').value=f.mods.flatMap(m=>m.p['5600'].map(([d,l])=>`${m.n} | ${d} | ${l}`)).join('\n');$('edErr').hidden=true;$('ed').scrollIntoView({behavior:'smooth',block:'nearest'})});
