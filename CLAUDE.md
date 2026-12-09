@@ -9,6 +9,7 @@ Calculadora de exposição para diretores de fotografia, pensada para luz natura
 - `index.html`: o app inteiro (HTML, CSS e JavaScript num arquivo só, sem build).
   - `OFFICIAL`: acervo com a fotometria oficial (lux por distância, 5600K e 3200K quando há). Cada luz tem `src` com o link da ficha. Valores da ficha que parecem erro de digitação são omitidos e anotados em `note`.
   - `kAt`/`luxAt`: interpolação log-log de `lux × d²` entre as distâncias medidas; fora da faixa, inverso do quadrado.
+  - `Kef`: constante K pelo critério escolhido em "Como você julga o rosto bem exposto" (250 incidente, 125 pele no cinza médio, ou o K calibrado pelo teste com uma luz do acervo). A diferença de ND entre fundo e rosto não depende do K; o K só converte para lux.
   - `calc`: alvo = ponto sem ND × 2^ND do fundo; ambiente = ponto × 2^ND do rosto (ou lux medido); falta = alvo − ambiente.
   - Luzes próprias do usuário e estado da tela: `localStorage`, chave `stopcheck.v3`. Ao mudar o formato, migrar o que já estiver salvo.
 - `deploy/nginx/`: modelo do server block.

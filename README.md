@@ -3,12 +3,15 @@
 Calculadora de exposição para diretores de fotografia. Na locação, o fundo pede um ND e o rosto fica exposto com outro: o app calcula quantos lux faltam no rosto e mostra que fixture, modificador, dimmer, ângulo e distância repõem essa diferença.
 
 - Página única (`index.html`), sem build, sem backend e sem banco.
-- Fotometria oficial das linhas Aputure LS, STORM e NOVA e amaran, com link para a ficha de cada luz.
+- Fotometria oficial das linhas Aputure LS, STORM e NOVA e amaran (incluindo Halo e Ray), com link para a ficha de cada luz.
 - As luzes próprias e os ajustes ficam no `localStorage` do navegador.
 
 ## Como a conta funciona
 
-1. Ponto sem ND: `E = K × N² ÷ (t × ISO)`, com K = 250 (fotômetro incidente).
+1. Ponto sem ND: `E = K × N² ÷ (t × ISO)`. O K traduz o critério de "rosto bem exposto" em lux:
+   - 250: pele natural, como expõe um fotômetro incidente (padrão);
+   - 125: a própria pele no cinza médio (spot ou false color), cerca de 1 stop mais escura;
+   - calibrado: teste com uma luz do acervo a uma distância conhecida, `K = lux × t × ISO ÷ (N² × 2^ND)`.
 2. Alvo no rosto: `E × 2^(ND do fundo)`.
 3. Ambiente no rosto: `E × 2^(ND do rosto)`, ou o lux medido.
 4. Falta: alvo − ambiente.

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stop Check</title>
-<meta name="claude:search" content="Calculadora de exposição para diretores de fotografia em luz natural: informe o ND que o fundo pede e o ND com que o rosto fica exposto, e veja que fixture, modificador, dimmer, ângulo e distância deixam o rosto no ponto. Traz a fotometria oficial das linhas Aputure LS, STORM, NOVA e amaran, um fotômetro com escala de stops, curva de queda de luz e ranking de alcance. Parecido com um fotômetro de mão ou uma calculadora fotométrica.">
+<meta name="claude:search" content="Calculadora de exposição para diretores de fotografia em luz natural: informe o ND que o fundo pede e o ND com que o rosto fica exposto, e veja que fixture, modificador, dimmer, ângulo e distância deixam o rosto no ponto. Traz a fotometria oficial das linhas Aputure LS, STORM, NOVA e amaran (Halo e Ray), calibração da câmera, um fotômetro com escala de stops, curva de queda de luz e ranking de alcance. Parecido com um fotômetro de mão ou uma calculadora fotométrica.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap">
 <style>
@@ -57,6 +57,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--blue);margin:0}
 .sum{font-size:13px;color:var(--mute);margin:0;overflow-wrap:anywhere}
 .warn{font-size:14px;margin:8px 0 0;color:var(--mid)}
 .mini{display:none}
+.calbox{border-top:1px solid var(--line);margin-top:12px;padding-top:4px}
 .seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:12px}
 .seg button{border:0;border-radius:0;background:var(--bg);font-size:14px}
 .seg button[aria-checked=true]{background:var(--blue);color:#fff}
@@ -106,7 +107,18 @@ svg text{font:13px Inter,system-ui,sans-serif}
    <div><label for="iso">ISO / EI</label><select id="iso"></select></div>
    <div><label for="fps">Quadros/s</label><select id="fps"></select></div>
    <div><label for="ang">Obturador</label><select id="ang"></select></div>
-   <div class="full"><label for="cal">Constante do fotômetro (K)</label><input type="number" id="cal" min="150" max="400" step="1"></div>
+   <div class="full"><label for="crit">Como você julga o rosto bem exposto</label><select id="crit"></select></div>
+  </div>
+  <p class="note" id="critNote"></p>
+  <div id="calBox" class="calbox" hidden>
+   <p class="note" style="margin-top:0">Teste feito uma vez com a sua câmera: num lugar escuro, ponha uma luz do acervo a uma distância conhecida, de frente para o rosto, a 100% e sem difusão. Escolha essa luz e a distância no painel Luz, use o ISO e o obturador acima e ache a exposição em que o rosto fica bom.</p>
+   <p class="note" id="calRef"></p>
+   <div class="f2">
+    <div><label for="calT">T-stop em que ficou bom</label><select id="calT"></select></div>
+    <div><label for="calNd">ND usado no teste</label><select id="calNd"></select></div>
+   </div>
+   <div class="btns"><button type="button" class="pri" id="calGo">Calcular meu K</button></div>
+   <div style="margin-top:10px"><label for="calK">Seu K (pode digitar direto)</label><input type="number" id="calK" min="50" max="800" step="1"></div>
   </div>
   <p class="note" id="shut"></p>
  </div>
@@ -128,7 +140,7 @@ svg text{font:13px Inter,system-ui,sans-serif}
    <input type="number" id="lux" min="0" step="10">
    <p class="note">Esfera virada para a câmera. Referências aproximadas: sombra aberta em dia de sol, de 2 mil a 10 mil lux; dia nublado, de 1 mil a 5 mil; interior perto da janela, de 200 a 1.000.</p>
   </div>
-  <div style="margin-top:12px"><label for="ratio">Exposição desejada no rosto</label><select id="ratio"></select></div>
+  <div style="margin-top:12px"><label for="ratio">Rosto final em relação ao que você achou bom</label><select id="ratio"></select></div>
  </div>
 
  <div class="panel">
@@ -211,6 +223,7 @@ const AP='https://help.aputure.com/en/',AM='https://help.amarancreators.com/en/'
 const pts=s=>s?s.split(' ').map(p=>p.split(':').map(Number)).sort((a,b)=>a[0]-b[0]):null;
 const F=(id,name,line,src,note,mods)=>({id,name,line,src,note,type:'LED',min:0,mods:mods.map(m=>{const p={'5600':pts(m[1])};if(m[2])p['3200']=pts(m[2]);return {n:m[0],p}})});
 const TYPO='Um valor da tabela oficial parece erro de digitação e foi ignorado';
+const RAY='https://amarancreators.com/pages/amaran-ray-';
 const HALO=AM+'amaran-halo-200x-300x-600x/specifications';
 const OFFICIAL=[
 F('ls1200dpro','Aputure LS 1200d Pro','Aputure LS',AP+'ls1200d-pro/photometrics-technical-specifications-ls-1200d-pro','',[['Sem acessório','3:6380 5:2802 7:1538 9:964'],['Hyper Reflector Narrow','3:83100 5:28340 7:15200 9:8580'],['Hyper Reflector Medium','3:22400 5:8200 7:4660 9:2880'],['Hyper Reflector Wide','3:13010 5:4800 7:2706 9:1775']]),
@@ -235,15 +248,17 @@ F('halo300x','amaran Halo 300x','amaran',HALO,'',[['Sem acessório','1:16120 3:1
 F('halo200x','amaran Halo 200x','amaran',HALO,'',[['Sem acessório','1:10530 3:1187 5:503','1:9460 3:1066 5:441'],['Light Dome 90','1:9670 3:666 5:248','1:8620 3:595 5:216'],['Refletor','1:29980 3:2901 5:1054','1:26730 3:2594 5:921'],['Fresnel spot 15°','1:95600 3:13130 5:4780','1:84900 3:11680 5:4160'],['Fresnel flood 45°','1:17120 3:1988 5:755','1:15210 3:1767 5:656']]),
 F('am300c','amaran 300c','amaran',AM+'amaran-150c-300c/photometrics-technical-specifications','',[['Sem acessório','1:9370 3:1140 5:448','1:7520 3:915 5:360'],['Hyper Reflector (LS 600)','1:26580 3:2351 5:848','1:21390 3:1896 5:682'],['Fresnel 2X flood','1:25120 3:3180 5:1196','1:20440 3:2580 5:989'],['Fresnel 2X spot','1:43600 3:5410 5:1875','1:35300 3:4370 5:1515']]),
 F('am150c','amaran 150c','amaran',AM+'amaran-150c-300c/photometrics-technical-specifications','',[['Sem acessório','1:5300 3:629 5:248','1:4610 3:546 5:215'],['Hyper Reflector (LS 600)','1:15610 3:1322 5:462','1:13680 3:1156 5:404'],['Fresnel 2X flood','1:16580 3:2145 5:816','1:14420 3:1870 5:717'],['Fresnel 2X spot','1:33500 3:4090 5:1500','1:29120 3:3570 5:1306']]),
+F('ray660c','amaran Ray 660c','amaran',RAY+'660c','¹ Octa Dome 90 e Fresnel vendidos à parte (nota da ficha).',[['Sem acessório','1:37900 3:4420','1:36300 3:4220'],['Refletor (incluso)','1:90400 3:9010','1:86900 3:8670'],['Octa Dome 90¹','1:25700 3:1751','1:24620 3:1682'],['Fresnel spot¹','3:31300 5:11500','3:29900 5:10990'],['Fresnel flood¹','3:6600 5:2525','3:6310 5:2414']]),
+F('ray360c','amaran Ray 360c','amaran',RAY+'360c',TYPO+'s (Fresnel spot a 3 m em 5600K; Octa Dome 90 a 3 m em 3200K). ¹ Octa Dome 90 e Fresnel vendidos à parte (nota da ficha).',[['Sem acessório','1:17040 3:1970','1:15900 3:1850'],['Refletor (incluso)','1:44600 3:4360','1:41800 3:4180'],['Octa Dome 90¹','1:13700 3:901','1:12900'],['Fresnel spot¹','5:6400','3:16780 5:5790'],['Fresnel flood¹','3:2950 5:1080','3:2750 5:979']]),
 F('am200ds','amaran 200d S','amaran',AM+'amaran-100ds-200ds/photometrics-technical-specifications','',[['Sem acessório','0.5:30700 1:7890 3:945 5:364'],['Hyper Reflector','0.5:258400 1:55800 3:5730 5:2021']]),
 F('am100ds','amaran 100d S','amaran',AM+'amaran-100ds-200ds/photometrics-technical-specifications','',[['Sem acessório','0.5:15870 1:4060 3:490 5:189'],['Hyper Reflector','0.5:149200 1:34600 3:3750 5:1302']]),
 F('am200xs','amaran 200x S','amaran',AM+'amaran-100xs-200xs/technical-specifications-photometrics','',[['Sem acessório','1:6400 3:764 5:291','1:5630 3:675 5:257'],['Hyper Reflector','1:45400 3:4630 5:1635','1:40200 3:4120 5:1455']]),
 F('am100xs','amaran 100x S','amaran',AM+'amaran-100xs-200xs/technical-specifications-photometrics','',[['Sem acessório','1:3640 3:433 5:166','1:3410 3:405 5:157'],['Hyper Reflector','1:30500 3:3240 5:1156','1:28180 3:2970 5:1066']])
 ];
-const DEF={tstop:2.8,iso:400,fps:24,ang:180,cal:250,ndBg:3,am:'nd',ndFace:1,lux:470,ratio:0,fx:'ls600dpro',mod:1,cct:'5600',aim:0,dif:0,gel:0,dim:100,d:4,line:'Todas'};
+const DEF={tstop:2.8,iso:400,fps:24,ang:180,crit:'inc',calK:250,calT:12,calNd:0,ndBg:3,am:'nd',ndFace:1,lux:470,ratio:0,fx:'ls600dpro',mod:1,cct:'5600',aim:0,dif:0,gel:0,dim:100,d:4,line:'Todas'};
 let S={...DEF},U=[],editing=null;
 try{const v=JSON.parse(localStorage.getItem(KEY)||'null');
- if(v){if(v.S)S={...DEF,...v.S};if(Array.isArray(v.U))U=v.U}
+ if(v){if(v.S){S={...DEF,...v.S};if(v.S.cal&&!v.S.crit&&v.S.cal!==250){S.crit='cal';S.calK=v.S.cal}delete S.cal}if(Array.isArray(v.U))U=v.U}
  else{const o=JSON.parse(localStorage.getItem('stopcheck.v2')||'null');if(o&&Array.isArray(o.A))U=o.A.filter(f=>String(f.id).startsWith('u')&&f.mods).map(f=>({id:f.id,name:f.name,line:'Minhas luzes',type:f.type||'LED',min:f.min||0,src:'',note:'',mods:f.mods.map(m=>({n:m.n,p:{'5600':[[m.a,m.l]]}}))}))}}catch(e){}
 const ALL=()=>OFFICIAL.concat(U);
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({S,U}))}catch(e){}};
@@ -263,7 +278,10 @@ opts($('aim'),AIM,v=>v?`${v}° (${frac(Math.log2(Math.cos(v*Math.PI/180)))} stop
 opts($('dif'),DIF,v=>v[0]+(v[1]?` (${frac(v[1])})`:''));
 opts($('gel'),GEL,v=>v[0]+(v[1]?` (${frac(v[1])})`:''));
 const RAT=[-6,-5,-4,-3,-2,-1,0,1,2,3];
-opts($('ratio'),RAT,v=>v?`${frac(v/3)} stop ${v>0?'acima':'abaixo'} do cinza médio`:'No ponto (cinza médio)');
+opts($('ratio'),RAT,v=>v?`${frac(v/3)} stop ${v>0?'mais claro':'mais escuro'}`:'Igual ao que achei bom');
+const CRIT=[['inc','Pele natural, como um fotômetro incidente'],['gray','A própria pele no cinza médio (spot ou false color)'],['cal','Calibrado com a minha câmera']];
+opts($('crit'),CRIT,v=>v[1],v=>v[0]);opts($('calT'),TST,v=>'T'+nf(v,v%1?1:0));opts($('calNd'),NDS,ndl);
+const Kef=()=>S.crit==='gray'?125:S.crit==='cal'?S.calK:250;
 const LINES=['Todas','Aputure LS','Aputure STORM','Aputure NOVA','amaran','Minhas luzes'];
 opts($('line'),LINES,v=>v,v=>v);
 const setAm=()=>{for(const b of document.querySelectorAll('.seg button'))b.setAttribute('aria-checked',b.dataset.am===S.am);$('boxNd').hidden=S.am!=='nd';$('boxLux').hidden=S.am!=='lux'};
@@ -275,7 +293,7 @@ const fillMod=()=>{const f=fx();opts($('mod'),f.mods,v=>v.n);if(S.mod>=f.mods.le
  const cc=Object.keys(f.mods[S.mod].p).filter(k=>f.mods[S.mod].p[k]);opts($('cct'),cc,v=>CCTL[v]||v+'K',v=>v);$('cct').value=cc.includes(S.cct)?S.cct:cc[0]};
 const sync=()=>{
  $('tstop').value=Math.max(0,TST.indexOf(S.tstop));$('iso').value=Math.max(0,ISOS.indexOf(S.iso));$('fps').value=Math.max(0,FPS.indexOf(S.fps));
- $('ang').value=Math.max(0,ANG.indexOf(S.ang));$('cal').value=S.cal;$('ndBg').value=S.ndBg;$('ndFace').value=S.ndFace;$('lux').value=S.lux;setAm();
+ $('ang').value=Math.max(0,ANG.indexOf(S.ang));$('crit').value=S.crit;$('calK').value=S.calK;$('calT').value=S.calT;$('calNd').value=S.calNd;$('calBox').hidden=S.crit!=='cal';$('ndBg').value=S.ndBg;$('ndFace').value=S.ndFace;$('lux').value=S.lux;setAm();
  $('ratio').value=RAT.indexOf(S.ratio);fillFx();fillMod();$('aim').value=AIM.indexOf(S.aim);$('dif').value=S.dif;$('gel').value=S.gel;
  $('dim').value=S.dim;$('dimN').value=S.dim;$('dist').value=Math.min(25,S.d);$('distN').value=S.d;$('line').value=S.line};
 
@@ -291,7 +309,7 @@ const factor=()=>2**(DIF[S.dif][1]+GEL[S.gel][1])*Math.cos(S.aim*Math.PI/180);
 let R={};
 const calc=()=>{
  const f=fx(),md=f.mods[S.mod]||f.mods[0],cct=md.p[S.cct]?S.cct:'5600',P=curve(md,cct);
- const t=S.ang/360/S.fps,base=S.cal*S.tstop**2/(t*S.iso);
+ const t=S.ang/360/S.fps,base=Kef()*S.tstop**2/(t*S.iso);
  const target=base*2**S.ndBg*2**(S.ratio/3),amb=S.am==='lux'?S.lux:base*2**S.ndFace,need=Math.max(target-amb,0);
  const fac=factor(),L=luxAt(P,S.d,fac)*S.dim/100,total=amb+L,ds=Math.log2(total/target);
  const L100=luxAt(P,S.d,fac),dmax=reach(P,fac,need),dimNeed=need/L100*100;
@@ -300,6 +318,8 @@ const calc=()=>{
 const render=()=>{
  calc();const {f,md,P,t,base,target,amb,need,L,ds,dmax,dimNeed}=R;
  $('shut').textContent=`Shutter equivalente: 1/${nf(1/t,0)} s. Sem ND, o ponto nesses ajustes é ${nf(base,0)} lux.`;
+ $('critNote').textContent=S.crit==='gray'?'Expor a pele no cinza médio deixa o rosto cerca de 1 stop mais escuro que o normal: precisa de metade da luz (K = 125).':S.crit==='cal'?`Usando o K do seu teste: ${nf(S.calK,0)}.`:'Padrão dos fotômetros de mão (K = 250): um cartão cinza fica no cinza médio e a pele clara cerca de 1 stop acima.';
+ if(S.crit==='cal'){const E=luxAt(R.P,S.d,1);$('calRef').textContent=`Luz do teste: ${f.name}, ${md.n}, ${R.cct}K a ${nf(S.d,1)} m = ${nf(E,0)} lux pela ficha. Com ISO ${S.iso} e 1/${nf(1/t,0)} s, o K = 250 preveria T${nf(Math.sqrt(E*t*S.iso/250),1)} sem ND.`}
  const gap=S.ndBg-S.ndFace;
  $('ndNote').textContent=gap>0?`O rosto está ${gap} stop${gap>1?'s':''} abaixo do fundo. Com ${ndl(S.ndBg).replace('stop','stop').replace(/^/,'')} na câmera, a luz precisa repor essa diferença.`:gap===0?'Rosto e fundo pedem o mesmo ND: não falta luz no rosto.':'O rosto está mais claro que o fundo: a luz não ajuda, o caminho é tirar luz do rosto.';
  const st=need===0?(ds>0.5?['Luz demais','mid']:['OK','ok']):ds>=-1/6?['OK','ok']:ds>=-0.5?['No limite','mid']:['Insuficiente','bad'];
@@ -322,7 +342,7 @@ const render=()=>{
  const box=[['Alvo no rosto',lux(target),'lux'],['Ambiente no rosto',lux(amb),'lux'],['Falta',lux(need),'lux'],['Esta luz entrega',lux(L),'lux'],['Alcance a 100%',isFinite(dmax)?(dmax>=300?'>300':nf(dmax,1)):'—','m'],['Dimmer para igualar',need?(dimNeed>100?'>100':nf(Math.max(dimNeed,0.1),dimNeed<10?1:0)):'—','%']];
  $('stats').innerHTML=box.map(b=>`<div class="stat"><span>${b[0]}</span><b>${b[1]}</b><small>${b[2]}</small></div>`).join('');
  const flt=DIF[S.dif][1]+GEL[S.gel][1];
- $('sum').textContent=`Conta: ponto sem ND = ${S.cal} × ${nf(S.tstop,1)}² ÷ (1/${nf(1/t,0)} s × ISO ${S.iso}) = ${nf(base,0)} lux. Alvo = ${nf(base,0)} × 2^${S.ndBg} (ND do fundo)${S.ratio?` × 2^(${nf(S.ratio/3,2)})`:''} = ${nf(target,0)} lux. Ambiente no rosto = ${S.am==='lux'?'medido':`${nf(base,0)} × 2^${S.ndFace} (ND do rosto)`} = ${nf(amb,0)} lux. Falta = ${nf(need,0)} lux. Luz = ${md.n}, ${R.cct}K, interpolado da ficha a ${nf(S.d,1)} m${flt?` × 2^(${nf(flt,1)}) filtros`:''}${S.aim?` × cos ${S.aim}°`:''} × ${S.dim}% = ${nf(L,0)} lux.`;
+ $('sum').textContent=`Conta: ponto sem ND = ${nf(Kef(),0)} (K) × ${nf(S.tstop,1)}² ÷ (1/${nf(1/t,0)} s × ISO ${S.iso}) = ${nf(base,0)} lux. Alvo = ${nf(base,0)} × 2^${S.ndBg} (ND do fundo)${S.ratio?` × 2^(${nf(S.ratio/3,2)})`:''} = ${nf(target,0)} lux. Ambiente no rosto = ${S.am==='lux'?'medido':`${nf(base,0)} × 2^${S.ndFace} (ND do rosto)`} = ${nf(amb,0)} lux. Falta = ${nf(need,0)} lux. Luz = ${md.n}, ${R.cct}K, interpolado da ficha a ${nf(S.d,1)} m${flt?` × 2^(${nf(flt,1)}) filtros`:''}${S.aim?` × cos ${S.aim}°`:''} × ${S.dim}% = ${nf(L,0)} lux.`;
  drawGauge();drawChart();rank();save();
 };
 
@@ -372,7 +392,10 @@ const roC=new ResizeObserver(drawChart);roC.observe($('chartBox'));
 
 const on=(id,fn,ev='input')=>$(id).addEventListener(ev,e=>{fn(e.target.value);render()});
 on('tstop',v=>S.tstop=TST[v],'change');on('iso',v=>S.iso=ISOS[v],'change');on('fps',v=>S.fps=FPS[v],'change');on('ang',v=>S.ang=ANG[v],'change');
-on('cal',v=>{if(+v>0)S.cal=+v});on('ndBg',v=>S.ndBg=+v,'change');on('ndFace',v=>S.ndFace=+v,'change');on('lux',v=>{if(+v>=0)S.lux=+v});
+on('crit',v=>{S.crit=v;$('calBox').hidden=v!=='cal'},'change');on('calK',v=>{if(+v>=50&&+v<=800)S.calK=Math.round(+v)});
+on('calT',v=>S.calT=+v,'change');on('calNd',v=>S.calNd=+v,'change');
+$('calGo').addEventListener('click',()=>{const f=fx(),md=f.mods[S.mod]||f.mods[0],P=curve(md,S.cct),E=luxAt(P,S.d,1),t=S.ang/360/S.fps,N=TST[S.calT];
+ const k=Math.round(E*t*S.iso/(N*N*2**S.calNd));if(k>=50&&k<=800){S.calK=k;$('calK').value=k;render()}else{$('calRef').textContent=`O teste deu K = ${k}, fora da faixa plausível (50 a 800). Confira a luz, a distância, o T-stop e o ND.`}});on('ndBg',v=>S.ndBg=+v,'change');on('ndFace',v=>S.ndFace=+v,'change');on('lux',v=>{if(+v>=0)S.lux=+v});
 on('ratio',v=>S.ratio=RAT[v],'change');on('fx',v=>{S.fx=v;S.mod=0;fillMod()},'change');on('mod',v=>{S.mod=+v;fillMod()},'change');
 on('cct',v=>S.cct=v,'change');on('aim',v=>S.aim=AIM[v],'change');on('dif',v=>S.dif=+v,'change');on('gel',v=>S.gel=+v,'change');on('line',v=>S.line=v,'change');
 on('dim',v=>{S.dim=+v;$('dimN').value=v});on('dimN',v=>{const n=Math.round(+v);if(n>=1&&n<=100){S.dim=n;$('dim').value=n}});
