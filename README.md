@@ -3,7 +3,7 @@
 Calculadora de exposição para diretores de fotografia. Na locação, o fundo pede um ND e o rosto fica exposto com outro: o app calcula quantos lux faltam no rosto e mostra que fixture, modificador, dimmer, ângulo e distância repõem essa diferença.
 
 - Página única (`index.html`), sem build, sem backend e sem banco.
-- Fotometria oficial das linhas Aputure LS, STORM e NOVA e amaran (incluindo Halo e Ray), com link para a ficha de cada luz.
+- Fotometria oficial das linhas Aputure LS, STORM (incluindo XT26 e XT52) e NOVA e amaran (incluindo Halo e Ray), com link para a ficha de cada luz.
 - As luzes próprias e os ajustes ficam no `localStorage` do navegador.
 
 ## Como a conta funciona
